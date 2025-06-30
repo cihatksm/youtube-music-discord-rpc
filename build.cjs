@@ -20,7 +20,8 @@ const options = {
         "**/*",
         "!node_modules/*/{test,__tests__}/**",
         "!dist{,/**/*}",
-        "!assets{,/**/*}"
+        "!assets{,/**/*}",
+        "!versions{,/**/*}"
     ],
     win: {
         target: "nsis",
