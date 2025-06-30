@@ -63,28 +63,28 @@ builder.build({
         const fs = require('fs');
         const path = require('path');
         const outDir = path.join(__dirname, 'out');
-        const setupsDir = path.join(__dirname, 'setups');
+        const versionsDir = path.join(__dirname, 'versions');
         // Setup dosyasının adını bul
         const setupFile = fs.readdirSync(outDir).find(f => f.endsWith('Setup.exe'));
         if (setupFile) {
-            if (!fs.existsSync(setupsDir)) {
-                fs.mkdirSync(setupsDir);
+            if (!fs.existsSync(versionsDir)) {
+                fs.mkdirSync(versionsDir);
             }
-            // setups klasöründeki setup dosyalarını kontrol et
-            const setupFiles = fs.readdirSync(setupsDir).filter(f => f.endsWith('Setup.exe'));
+            // versions klasöründeki setup dosyalarını kontrol et
+            const setupFiles = fs.readdirSync(versionsDir).filter(f => f.endsWith('Setup.exe'));
             if (setupFiles.length >= 10) {
                 // En eski dosyayı bul ve sil
                 const filesWithStats = setupFiles.map(f => {
-                    const filePath = path.join(setupsDir, f);
+                    const filePath = path.join(versionsDir, f);
                     return { file: f, time: fs.statSync(filePath).mtime.getTime() };
                 });
                 filesWithStats.sort((a, b) => a.time - b.time); // en eski başta
                 const oldest = filesWithStats[0];
-                fs.unlinkSync(path.join(setupsDir, oldest.file));
+                fs.unlinkSync(path.join(versionsDir, oldest.file));
                 console.log(`En eski setup dosyası silindi: ${oldest.file}`);
             }
             const src = path.join(outDir, setupFile);
-            const dest = path.join(setupsDir, setupFile);
+            const dest = path.join(versionsDir, setupFile);
             fs.copyFileSync(src, dest);
             console.log(`Setup dosyası '${dest}' konumuna kopyalandı.`);
         } else {

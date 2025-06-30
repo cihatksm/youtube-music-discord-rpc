@@ -20,7 +20,7 @@ const DevLog = (content) => developerMode ? console.log('</> '.green, content) :
 
 const GITHUB_OWNER = 'cihatksm';
 const GITHUB_REPO = 'youtube-music-discord-rpc';
-const SETUPS_PATH = 'setups';
+const VERSIONS_PATH = 'versions';
 const CURRENT_VERSION = require('./package.json').version;
 const GITLAB_PROJECT_ID = 'CihatKsm%2Fyoutube-music-discord-rpc'; // GitLab API için proje ID'si (URL encoded)
 
@@ -93,15 +93,15 @@ async function checkForNewSetupVersion(window) {
         // Setup.exe dosyalarını bul
         const setupAssets = releases.flatMap(r => (r.assets?.links || [])).filter(a => a.name.endsWith('Setup.exe'));
         // Versiyonları çıkar
-        const setups = setupAssets.map(a => {
+        const versions = setupAssets.map(a => {
             const match = a.name.match(/v(\d+\.\d+\.\d+)[^-\d]*Setup\.exe$/);
             return match ? { version: match[1], url: a.url, name: a.name } : null;
         }).filter(Boolean);
         // Daha yüksek versiyonları bul
-        const higherSetups = setups.filter(s => semverGt(s.version, CURRENT_VERSION));
-        if (higherSetups.length > 0) {
+        const higherVersions = versions.filter(s => semverGt(s.version, CURRENT_VERSION));
+        if (higherVersions.length > 0) {
             // En yüksek versiyonu bul
-            const latest = higherSetups.sort((a, b) => semverGt(b.version, a.version) ? 1 : -1)[0];
+            const latest = higherVersions.sort((a, b) => semverGt(b.version, a.version) ? 1 : -1)[0];
             window.webContents.executeJavaScript(`alert('Yeni bir güncelleme mevcut!\nSürüm: ${latest.version}\nİndir: ${latest.url}')`);
         }
     } catch (err) {
