@@ -22,6 +22,7 @@ const GITHUB_OWNER = 'cihatksm';
 const GITHUB_REPO = 'youtube-music-discord-rpc';
 const SETUPS_PATH = 'setups';
 const CURRENT_VERSION = require('./package.json').version;
+const GITLAB_PROJECT_ID = 'CihatKsm%2Fyoutube-music-discord-rpc'; // GitLab API için proje ID'si (URL encoded)
 
 function discordConnection() {
     client = new Client({ clientId: "1380509208176365789" });
@@ -84,17 +85,17 @@ function setMusicForActivity(data) {
 
 async function checkForNewSetupVersion(window) {
     try {
-        // Github API ile setups klasöründeki dosyaları al
-        const apiUrl = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${SETUPS_PATH}`;
+        // GitLab API ile releases listesini al
+        const apiUrl = `https://gitlab.com/api/v4/projects/${GITLAB_PROJECT_ID}/releases`;
         const res = await fetch(apiUrl);
-        if (!res.ok) throw new Error('Github API hatası');
-        const files = await res.json();
-        // Sadece Setup.exe dosyalarını filtrele
-        const setupFiles = files.filter(f => f.name.endsWith('Setup.exe'));
+        if (!res.ok) throw new Error('GitLab API hatası');
+        const releases = await res.json();
+        // Setup.exe dosyalarını bul
+        const setupAssets = releases.flatMap(r => (r.assets?.links || [])).filter(a => a.name.endsWith('Setup.exe'));
         // Versiyonları çıkar
-        const setups = setupFiles.map(f => {
-            const match = f.name.match(/v(\d+\.\d+\.\d+)[^-\d]*Setup\.exe$/);
-            return match ? { version: match[1], url: f.download_url, name: f.name } : null;
+        const setups = setupAssets.map(a => {
+            const match = a.name.match(/v(\d+\.\d+\.\d+)[^-\d]*Setup\.exe$/);
+            return match ? { version: match[1], url: a.url, name: a.name } : null;
         }).filter(Boolean);
         // Daha yüksek versiyonları bul
         const higherSetups = setups.filter(s => semverGt(s.version, CURRENT_VERSION));

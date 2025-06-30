@@ -20,7 +20,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/cihatksm/youtube-music-discord-rpc.git"
+    "url": "git+https://gitlab.com/CihatKsm/youtube-music-discord-rpc.git"
   },
   "type": "module",
   "dependencies": {

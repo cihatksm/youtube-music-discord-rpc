@@ -28,7 +28,7 @@ This project is developed under the auspices of [cihatksm.com](https://cihatksm.
 
 ## ⚙️ Installation
 
-1. Download the latest version from the [Releases](https://github.com/cihatksm/youtube-music-discord-rpc/releases) page
+1. Download the latest version from the [Releases](https://gitlab.com/CihatKsm/youtube-music-discord-rpc/-/releases) page
 2. Run the downloaded file
 3. Open YouTube Music in your web browser
 4. Open Discord
@@ -50,7 +50,7 @@ This project is licensed under the MIT License. See the [LICENSE](LICENSE) file 
 ## 📞 Contact
 
 - Website: [cihatksm.com](https://cihatksm.com)
-- GitHub: [@cihatksm](https://github.com/cihatksm)
+- GitHub: [@cihatksm](https://gitlab.com/CihatKsm)
 
 ---
 
