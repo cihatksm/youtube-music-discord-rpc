@@ -1,13 +1,11 @@
-import { app, BrowserWindow, ipcMain, screen } from 'electron';
-import { updateElectronApp } from 'update-electron-app'
-import { ActivityType } from "discord-api-types/v10";
-import { Client } from "@xhayper/discord-rpc";
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { app, BrowserWindow, ipcMain, screen, dialog, shell } from 'electron';
+import { ActivityType } from 'discord-api-types/v10';
+import { Client } from '@xhayper/discord-rpc';
 import { fileURLToPath } from 'node:url';
 import Store from 'electron-store';
-import path from 'node:path';
-import 'colors';
-import fetch from 'node-fetch';
-import semverGt from 'semver/functions/gt.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -17,12 +15,6 @@ let client;
 
 const developerMode = process.env.npm_lifecycle_event === 'dev';
 const DevLog = (content) => developerMode ? console.log('</> '.green, content) : null;
-
-const GITHUB_OWNER = 'cihatksm';
-const GITHUB_REPO = 'youtube-music-discord-rpc';
-const VERSIONS_PATH = 'versions';
-const CURRENT_VERSION = require('./package.json').version;
-const GITLAB_PROJECT_ID = 'CihatKsm%2Fyoutube-music-discord-rpc'; // GitLab API için proje ID'si (URL encoded)
 
 function discordConnection() {
     client = new Client({ clientId: "1380509208176365789" });
@@ -83,33 +75,62 @@ function setMusicForActivity(data) {
     }
 }
 
-async function checkForNewSetupVersion(window) {
-    try {
-        // GitLab API ile releases listesini al
-        const apiUrl = `https://gitlab.com/api/v4/projects/${GITLAB_PROJECT_ID}/releases`;
-        const res = await fetch(apiUrl);
-        if (!res.ok) throw new Error('GitLab API hatası');
-        const releases = await res.json();
-        // Setup.exe dosyalarını bul
-        const setupAssets = releases.flatMap(r => (r.assets?.links || [])).filter(a => a.name.endsWith('Setup.exe'));
-        // Versiyonları çıkar
-        const versions = setupAssets.map(a => {
-            const match = a.name.match(/v(\d+\.\d+\.\d+)[^-\d]*Setup\.exe$/);
-            return match ? { version: match[1], url: a.url, name: a.name } : null;
-        }).filter(Boolean);
-        // Daha yüksek versiyonları bul
-        const higherVersions = versions.filter(s => semverGt(s.version, CURRENT_VERSION));
-        if (higherVersions.length > 0) {
-            // En yüksek versiyonu bul
-            const latest = higherVersions.sort((a, b) => semverGt(b.version, a.version) ? 1 : -1)[0];
-            window.webContents.executeJavaScript(`alert('Yeni bir güncelleme mevcut!\nSürüm: ${latest.version}\nİndir: ${latest.url}')`);
-        }
-    } catch (err) {
-        console.warn('Güncelleme kontrolü başarısız:', err.message);
+async function checkForNewSetupVersion() {
+    const projectPackage = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf-8'));
+
+    const repositoryUrl = `https://gitlab.com/api/v4/projects/${projectPackage.repository?.name?.replaceAll('/', '%2F')}`;
+    const repository = await fetch(repositoryUrl).then(res => res.json());
+    if (repository?.path_with_namespace !== projectPackage.repository?.name) {
+        console.error('Repository name is not correct!');
+        return null;
     }
+
+    const packageApiUrl = repositoryUrl + `/repository/files/package.json?ref=main`;
+    const packageFetchData = await fetch(packageApiUrl).then(res => res.text());
+    if (!packageFetchData) {
+        console.error('Package.json not found!');
+        return null;
+    }
+
+    const packageData = JSON.parse(packageFetchData);
+    const packageContent = Buffer.from(packageData.content, 'base64').toString('utf-8');
+    const packageJson = JSON.parse(packageContent);
+
+    const isRequireUpdate = packageJson?.version !== projectPackage?.version;
+    if (isRequireUpdate) {
+        const setupApiUrl = repositoryUrl + `/repository/files/versions/Youtube Music Discord RPC-v${packageJson?.version}-Setup.exe?ref=main`;
+        const setupFetchData = await fetch(setupApiUrl).then(res => res.text());
+        if (!setupFetchData) {
+            console.error('Setup.exe not found!');
+            return null;
+        }
+
+        return {
+            currentPackage: projectPackage,
+            newPackage: packageJson,
+            url: `https://gitlab.com/${projectPackage.repository?.name}/-/raw/main/versions/Youtube%20Music%20Discord%20RPC-v${packageJson?.version}-Setup.exe?ref_type=heads&inline=false`
+        }
+    }
+
+    return null;
 }
 
-function createWindow() {
+async function createWindow() {
+    const updateData = await checkForNewSetupVersion();
+    if (updateData) {
+        const result = await dialog.showMessageBox({
+            type: 'info',
+            title: updateData.currentPackage.longname,
+            message: `New version is available!`,
+            buttons: ['Download New Version', 'Cancel'],
+            defaultId: 0,
+            cancelId: 1
+        });
+
+        if (result.response === 0) return shell.openExternal(updateData.url);
+        return;
+    }
+
     const { height: screenHeight, width: screenWidth } = (screen.getPrimaryDisplay()).workAreaSize;
 
     // Get saved window bounds or use defaults
@@ -143,8 +164,6 @@ function createWindow() {
     ipcMain.on('music', (_, data) => setMusicForActivity(data));
 
     discordConnection();
-    updateElectronApp();
-    checkForNewSetupVersion(window);
 }
 
 app.whenReady().then(() => {
@@ -157,4 +176,4 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
-})
+});
