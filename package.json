@@ -8,7 +8,7 @@
     "start": "electron .",
     "dev": "nodemon --exec \"npm run start\"",
     "build": "node build.cjs",
-    "update": "update-modules"
+    "update": "update-modules --interactive"
   },
   "keywords": [],
   "author": {
@@ -29,10 +29,10 @@
   },
   "devDependencies": {
     "@electron/fuses": "^2.0.0",
-    "@electron/packager": "^18.4.2",
-    "electron": "^37.3.0",
+    "@electron/packager": "^18.4.4",
+    "electron": "^38.2.2",
     "electron-builder": "^26.0.12",
     "nodemon": "^3.1.10",
-    "update-modules": "^0.1.9"
+    "update-modules": "^0.3.1"
   }
 }
