@@ -28,13 +28,14 @@ class Application {
         // Initialize managers
         this.discordRPC = new DiscordRPCManager(APP_CONFIG.discord.clientId, this.isDev);
         this.widgetManager = new WidgetManager();
-        this.windowManager = new WindowManager(this.widgetManager);
-        this.updateManager = new UpdateManager();
         this.musicManager = new MusicManager(this.discordRPC, this.widgetManager);
+        this.windowManager = new WindowManager(this.widgetManager, () => this.musicManager);
+        this.updateManager = new UpdateManager();
 
         this.trayManager = new TrayManager(
             () => this.showMainWindow(),
-            () => this.toggleWidget()
+            () => this.toggleWidget(),
+            () => this.musicManager
         );
 
         this.setupIpcHandlers();

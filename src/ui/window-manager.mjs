@@ -1,4 +1,4 @@
-import { BrowserWindow, screen, globalShortcut, ipcMain } from 'electron';
+import { BrowserWindow, screen, globalShortcut, ipcMain, dialog, app } from 'electron';
 import Store from 'electron-store';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,10 +7,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 class WindowManager {
-    constructor(widgetManager) {
+    constructor(widgetManager, getMusicManager = null) {
         this.mainWindow = null;
         this.store = new Store();
         this.widgetManager = widgetManager;
+        this.getMusicManager = getMusicManager;
         this.isQuitting = false;
         this.setupIpcHandlers();
     }
@@ -52,12 +53,38 @@ class WindowManager {
         });
 
         // Handle close event - hide to tray instead of quitting
-        this.mainWindow.on('close', (event) => {
-            if (!this.isQuitting) {
+        this.mainWindow.on('close', async (event) => {
+            if (!this.isQuitting && !app.isQuitting) {
                 event.preventDefault();
-                this.mainWindow.hide();
-                // Show widget when main window is closed
-                setTimeout(() => this.widgetManager.create(), 500); // Small delay for smooth transition
+
+                // Müzik çalıyor mu kontrol et
+                const musicManager = this.getMusicManager ? this.getMusicManager() : null;
+                const currentMusic = musicManager ? musicManager.getCurrentMusicData() : null;
+
+                if (currentMusic && currentMusic.isPaused === false) {
+                    const response = await dialog.showMessageBox(this.mainWindow, {
+                        type: 'question',
+                        buttons: ['Arka Plana Gönder', 'Çıkış Yap', 'İptal'],
+                        defaultId: 0,
+                        title: 'YouTube Music Çalıyor',
+                        message: 'Şu anda müzik çalıyor. Ne yapmak istiyorsunuz?',
+                        detail: `Çalan: ${currentMusic.title || 'Bilinmeyen'} - ${currentMusic.artist || 'Bilinmeyen'}`
+                    });
+
+                    if (response.response === 0) { // Arka Plana Gönder
+                        this.mainWindow.hide();
+                        setTimeout(() => this.widgetManager.create(), 500);
+                    } else if (response.response === 1) { // Çıkış Yap
+                        app.isQuitting = true;
+                        this.isQuitting = true;
+                        app.quit();
+                    }
+                    // İptal seçilirse hiçbir şey yapma
+                } else {
+                    // Müzik çalmıyorsa direkt arka plana gönder
+                    this.mainWindow.hide();
+                    setTimeout(() => this.widgetManager.create(), 500);
+                }
             }
         });
 
