@@ -62,8 +62,10 @@ class Application {
         // Setup global shortcuts
         this.windowManager.setupGlobalShortcuts(() => this.toggleWidget());
 
-        // Create system tray
-        this.trayManager.create();
+        // Create system tray (with delay for Windows)
+        setTimeout(() => {
+            this.trayManager.create();
+        }, 1000);
 
         // Connect to Discord
         await this.discordRPC.connect();
