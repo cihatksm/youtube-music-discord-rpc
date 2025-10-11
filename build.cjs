@@ -22,6 +22,13 @@ const options = {
         "!assets{,/**/*}",
         "!versions{,/**/*}"
     ],
+    extraResources: [
+        {
+            from: "assets/",
+            to: "assets/",
+            filter: ["**/*.ico", "**/*.png"]
+        }
+    ],
     win: {
         target: "nsis",
         icon: "assets/icon-256.ico",
