@@ -4,7 +4,6 @@ const packageJson = require("./package.json");
 const builder = require("electron-builder");
 const Platform = builder.Platform;
 
-// Let's get that intellisense working
 /**
 * @type {import('electron-builder').Configuration}
 * @see https://www.electron.build/configuration
@@ -25,7 +24,7 @@ const options = {
     ],
     win: {
         target: "nsis",
-        icon: "assets/new-icon.ico",
+        icon: "assets/icon-256.ico",
         executableName: packageJson.name,
         releaseInfo: {
             releaseName: packageJson.longname,
@@ -45,53 +44,68 @@ const options = {
         createDesktopShortcut: true,
         createStartMenuShortcut: true,
         differentialPackage: true,
-        installerHeader: "assets/installerHeader.bmp",
-        installerHeaderIcon: "assets/new-icon.ico",
-        installerIcon: "assets/new-icon.ico",
+        installerHeader: "assets/installer-header.bmp",
+        installerHeaderIcon: "assets/icon-256.ico",
+        installerIcon: "assets/icon-256.ico",
         license: "LICENSE",
         shortcutName: packageJson.longname,
         uninstallDisplayName: packageJson.longname
     },
 };
 
-builder.build({
+const buildRawOptions = {
     targets: Platform.WINDOWS.createTarget(),
     config: options
-})
-    .then((result) => {
-        console.log(JSON.stringify(result))
-        // Build tamamlandığında setup dosyasını 'versions' klasörüne kopyala
-        const fs = require('fs');
-        const path = require('path');
-        const outDir = path.join(__dirname, 'out');
-        const versionsDir = path.join(__dirname, 'versions');
-        // Setup dosyasının adını bul
-        const setupFile = fs.readdirSync(outDir).find(f => f.endsWith('Setup.exe'));
-        if (setupFile) {
-            if (!fs.existsSync(versionsDir)) {
-                fs.mkdirSync(versionsDir);
-            }
-            // versions klasöründeki setup dosyalarını kontrol et
-            const setupFiles = fs.readdirSync(versionsDir).filter(f => f.endsWith('Setup.exe'));
-            if (setupFiles.length >= 10) {
-                // En eski dosyayı bul ve sil
-                const filesWithStats = setupFiles.map(f => {
-                    const filePath = path.join(versionsDir, f);
-                    return { file: f, time: fs.statSync(filePath).mtime.getTime() };
-                });
-                filesWithStats.sort((a, b) => a.time - b.time); // en eski başta
-                const oldest = filesWithStats[0];
-                fs.unlinkSync(path.join(versionsDir, oldest.file));
-                console.log(`En eski setup dosyası silindi: ${oldest.file}`);
-            }
-            const src = path.join(outDir, setupFile);
-            const dest = path.join(versionsDir, setupFile);
-            fs.copyFileSync(src, dest);
-            console.log(`Setup dosyası '${dest}' konumuna kopyalandı.`);
-        } else {
-            console.warn('Setup .exe dosyası bulunamadı!');
+}
+
+// Build öncesi out klasörünü güvenli biçimde temizle
+const fs = require('fs');
+const path = require('path');
+const outDir = path.join(__dirname, 'out');
+
+if (fs.existsSync(outDir)) {
+    try {
+        fs.rmSync(outDir, { recursive: true, force: true });
+        console.log('Output directory cleaned successfully.');
+    } catch (error) {
+        console.warn('Error occurred while cleaning output directory:', error.message);
+    }
+}
+
+builder.build(buildRawOptions).then((result) => {
+    const fs = require('fs');
+    const path = require('path');
+    const outDir = path.join(__dirname, 'out');
+    const versionsDir = path.join(__dirname, 'versions');
+
+    const setupFile = fs.readdirSync(outDir).find(f => f.endsWith('Setup.exe'));
+    if (setupFile) {
+        if (!fs.existsSync(versionsDir)) {
+            fs.mkdirSync(versionsDir);
         }
-    })
-    .catch((error) => {
-        console.error(error)
-    })
+
+        const setupFiles = fs.readdirSync(versionsDir).filter(f => f.endsWith('Setup.exe'));
+        if (setupFiles.length >= 10) {
+
+            const filesWithStats = setupFiles.map(f => {
+                const filePath = path.join(versionsDir, f);
+                return { file: f, time: fs.statSync(filePath).mtime.getTime() };
+            });
+
+            filesWithStats.sort((a, b) => a.time - b.time); // en eski başta
+
+            const oldest = filesWithStats[0];
+            fs.unlinkSync(path.join(versionsDir, oldest.file));
+
+            console.log(`Oldest setup file deleted: ${oldest.file}`);
+        }
+
+        const src = path.join(outDir, setupFile);
+        const dest = path.join(versionsDir, setupFile);
+        fs.copyFileSync(src, dest);
+
+        console.log(`Setup file copied to '${dest}'.`);
+    } else {
+        console.warn('Setup.exe file not found!');
+    }
+});

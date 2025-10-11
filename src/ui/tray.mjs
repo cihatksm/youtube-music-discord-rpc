@@ -20,11 +20,11 @@ class TrayManager {
         if (process.platform === 'win32') {
             // Farklı yolları dene
             const possiblePaths = [
-                path.join(__dirname, '../../assets/new-icon.ico'),
+                path.join(__dirname, '../../assets/icon-256.ico'),
                 path.join(__dirname, '../../assets/icon.ico'),
-                path.join(process.resourcesPath, 'assets/new-icon.ico'),
+                path.join(process.resourcesPath, 'assets/icon-256.ico'),
                 path.join(process.resourcesPath, 'assets/icon.ico'),
-                path.resolve(__dirname, '../../assets/new-icon.ico'),
+                path.resolve(__dirname, '../../assets/icon-256.ico'),
                 path.resolve(__dirname, '../../assets/icon.ico')
             ];
 
