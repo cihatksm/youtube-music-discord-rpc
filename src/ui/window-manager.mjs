@@ -57,31 +57,31 @@ class WindowManager {
             if (!this.isQuitting && !app.isQuitting) {
                 event.preventDefault();
 
-                // Müzik çalıyor mu kontrol et
+                // Check if music is playing
                 const musicManager = this.getMusicManager ? this.getMusicManager() : null;
                 const currentMusic = musicManager ? musicManager.getCurrentMusicData() : null;
 
                 if (currentMusic && currentMusic.isPaused === false) {
                     const response = await dialog.showMessageBox(this.mainWindow, {
                         type: 'question',
-                        buttons: ['Arka Plana Gönder', 'Çıkış Yap', 'İptal'],
+                        buttons: ['Send to Background', 'Exit', 'Cancel'],
                         defaultId: 0,
-                        title: 'YouTube Music Çalıyor',
-                        message: 'Şu anda müzik çalıyor. Ne yapmak istiyorsunuz?',
-                        detail: `Çalan: ${currentMusic.title || 'Bilinmeyen'} - ${currentMusic.artist || 'Bilinmeyen'}`
+                        title: 'YouTube Music Playing',
+                        message: 'Music is currently playing. What would you like to do?',
+                        detail: `Playing: ${currentMusic.title || 'Unknown'} - ${currentMusic.artist || 'Unknown'}`
                     });
 
-                    if (response.response === 0) { // Arka Plana Gönder
+                    if (response.response === 0) { // Send to Background
                         this.mainWindow.hide();
                         setTimeout(() => this.widgetManager.create(), 500);
-                    } else if (response.response === 1) { // Çıkış Yap
+                    } else if (response.response === 1) { // Exit
                         app.isQuitting = true;
                         this.isQuitting = true;
                         app.quit();
                     }
-                    // İptal seçilirse hiçbir şey yapma
+                    // Do nothing if Cancel is selected
                 } else {
-                    // Müzik çalmıyorsa direkt arka plana gönder
+                    // Send to background directly if no music is playing
                     this.mainWindow.hide();
                     setTimeout(() => this.widgetManager.create(), 500);
                 }

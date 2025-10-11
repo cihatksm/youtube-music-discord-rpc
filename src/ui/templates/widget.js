@@ -8,7 +8,7 @@ function updateMusicInfo(data) {
     const container = document.getElementById('widget-content');
 
     if (!data || !data.name) {
-        container.innerHTML = '<div class="no-music">Müzik çalmıyor</div>';
+        container.innerHTML = '<div class="no-music">No music playing</div>';
         return;
     }
 

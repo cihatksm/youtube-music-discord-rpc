@@ -17,43 +17,84 @@ class TrayManager {
     create() {
         // Windows'ta .ico formatını kullan, diğer platformlarda .png
         let iconPath;
+        let iconImage;
+
         if (process.platform === 'win32') {
             // Farklı yolları dene
             const possiblePaths = [
-                path.join(__dirname, '../../assets/icon-256.ico'),
-                path.join(__dirname, '../../assets/icon.ico'),
+                // Production (packaged app) için extraResources yolu
                 path.join(process.resourcesPath, 'assets/icon-256.ico'),
                 path.join(process.resourcesPath, 'assets/icon.ico'),
+                // Development için
+                path.join(__dirname, '../../assets/icon-256.ico'),
+                path.join(__dirname, '../../assets/icon.ico'),
                 path.resolve(__dirname, '../../assets/icon-256.ico'),
-                path.resolve(__dirname, '../../assets/icon.ico')
+                path.resolve(__dirname, '../../assets/icon.ico'),
+                // Build edilmiş uygulama için absolute path
+                path.join(process.cwd(), 'assets/icon-256.ico'),
+                path.join(process.cwd(), 'assets/icon.ico')
             ];
 
-            iconPath = possiblePaths.find(p => fs.existsSync(p)) || possiblePaths[0];
+            iconPath = possiblePaths.find(p => fs.existsSync(p));
+
+            if (!iconPath) {
+                console.error('Icon dosyası bulunamadı. Denenen yollar:', possiblePaths);
+                // Son çare olarak boş icon oluştur
+                iconImage = nativeImage.createEmpty();
+            } else {
+                iconImage = nativeImage.createFromPath(iconPath);
+                // Windows tray için uygun boyut (16x16 standart)
+                if (!iconImage.isEmpty()) {
+                    iconImage = iconImage.resize({
+                        width: 16,
+                        height: 16,
+                        quality: 'best'
+                    });
+                }
+            }
         } else {
-            iconPath = path.join(__dirname, '../../assets/icon.png');
+            // macOS ve Linux için
+            const possiblePaths = [
+                path.join(process.resourcesPath, 'assets/icon.png'),
+                path.join(__dirname, '../../assets/icon.png')
+            ];
+
+            iconPath = possiblePaths.find(p => fs.existsSync(p));
+
+            if (iconPath) {
+                iconImage = nativeImage.createFromPath(iconPath);
+                iconImage = iconImage.resize({ width: 16, height: 16 });
+            } else {
+                console.error('PNG icon file not found:', possiblePaths);
+                iconImage = nativeImage.createEmpty();
+            }
         }
 
         console.log('Tray icon path:', iconPath);
-        console.log('Icon exists:', fs.existsSync(iconPath));
+        console.log('Icon exists:', iconPath ? fs.existsSync(iconPath) : false);
+        console.log('Icon image empty:', iconImage.isEmpty());
+        console.log('Icon image size:', iconImage.getSize());
 
         try {
-            this.tray = new Tray(iconPath);
+            this.tray = new Tray(iconImage);
+            console.log('Tray icon created successfully');
         } catch (error) {
-            console.error('Tray icon oluşturma hatası:', error);
-            // Fallback: 16x16 boş bir icon oluştur
+            console.error('Tray icon creation error:', error);
+            // Fallback: create empty icon
             this.tray = new Tray(nativeImage.createEmpty());
+            console.log('Fallback tray icon created');
         }
 
         const contextMenu = Menu.buildFromTemplate([
             {
-                label: 'Ana Pencereyi Aç',
+                label: 'Open Main Window',
                 type: 'normal',
                 click: () => {
                     this.onShowMainWindow();
                 }
             },
             {
-                label: 'Widget\'ı Aç/Kapat',
+                label: 'Toggle Widget',
                 type: 'normal',
                 click: () => {
                     this.onToggleWidget();
@@ -61,21 +102,21 @@ class TrayManager {
             },
             { type: 'separator' },
             {
-                label: 'Kısayollar',
+                label: 'Shortcuts',
                 submenu: [
                     {
                         label: 'Widget: Ctrl+Shift+W',
                         enabled: false
                     },
                     {
-                        label: 'Ana Pencere: Ctrl+Shift+M',
+                        label: 'Main Window: Ctrl+Shift+M',
                         enabled: false
                     }
                 ]
             },
             { type: 'separator' },
             {
-                label: 'Çıkış',
+                label: 'Exit',
                 type: 'normal',
                 click: async () => {
                     await this.handleExit();
@@ -83,42 +124,32 @@ class TrayManager {
             }
         ]);
 
-        this.tray.setToolTip('YouTube Music Discord RPC - Çalışıyor');
+        this.tray.setToolTip('YouTube Music Discord RPC - Running');
         this.tray.setContextMenu(contextMenu);
 
-        // Windows'ta title ayarlamayalım, sorun çıkarabilir
+        // Don't set title on Windows, it can cause issues
         if (process.platform !== 'win32') {
             this.tray.setTitle('YTM');
         }
 
-        // Tray icon'unun başarıyla oluşturulduğunu kontrol et
+        // Check if tray icon was created successfully
         if (this.tray && !this.tray.isDestroyed()) {
-            console.log('Tray icon başarıyla oluşturuldu');
+            console.log('Tray icon created successfully');
             console.log('Tray bounds:', this.tray.getBounds());
 
-            // Windows bildirim alanında görünür olması için - hata kontrolü ile
-            try {
-                this.tray.displayBalloon({
-                    title: 'YouTube Music Discord RPC',
-                    content: 'Uygulama sistem tepsisinde çalışıyor'
-                });
-            } catch (balloonError) {
-                console.log('Balloon notification hatası (normal):', balloonError.message);
-            }
-
-            // Tray'e tıklama olayları
+            // Tray click events
             this.tray.on('click', () => {
-                console.log('Tray icon tıklandı');
+                console.log('Tray icon clicked');
                 this.onShowMainWindow();
             });
 
             this.tray.on('right-click', () => {
-                console.log('Tray icon sağ tıklandı');
+                console.log('Tray icon right-clicked');
                 this.tray.popUpContextMenu();
             });
 
         } else {
-            console.error('Tray icon oluşturulamadı!');
+            console.error('Tray icon could not be created!');
         }
 
         // Double click to show main window
@@ -131,24 +162,24 @@ class TrayManager {
         const musicManager = this.getMusicManager();
         const currentMusic = musicManager ? musicManager.getCurrentMusicData() : null;
 
-        // Eğer müzik çalıyorsa uyarı göster
+        // Show warning if music is playing
         if (currentMusic && currentMusic.isPaused === false) {
             const response = await dialog.showMessageBox({
                 type: 'question',
-                buttons: ['Evet, Çık', 'İptal'],
+                buttons: ['Yes, Exit', 'Cancel'],
                 defaultId: 1,
-                title: 'YouTube Music Çalıyor',
-                message: 'Şu anda müzik çalıyor. Uygulamadan çıkmak istediğinizden emin misiniz?',
-                detail: `Çalan: ${currentMusic.title || 'Bilinmeyen'} - ${currentMusic.artist || 'Bilinmeyen'}`
+                title: 'YouTube Music Playing',
+                message: 'Music is currently playing. Are you sure you want to exit the application?',
+                detail: `Playing: ${currentMusic.title || 'Unknown'} - ${currentMusic.artist || 'Unknown'}`
             });
 
-            if (response.response === 0) { // Evet, Çık
+            if (response.response === 0) { // Yes, Exit
                 app.isQuitting = true;
                 app.quit();
             }
-            // İptal seçilirse hiçbir şey yapma
+            // Do nothing if Cancel is selected
         } else {
-            // Müzik çalmıyorsa direkt çık
+            // Exit directly if no music is playing
             app.isQuitting = true;
             app.quit();
         }
