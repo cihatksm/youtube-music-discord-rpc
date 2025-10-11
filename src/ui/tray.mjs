@@ -1,6 +1,7 @@
-import { Menu, Tray, app, dialog } from 'electron';
+import { Menu, Tray, app, dialog, nativeImage } from 'electron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import fs from 'node:fs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -15,11 +16,33 @@ class TrayManager {
 
     create() {
         // Windows'ta .ico formatını kullan, diğer platformlarda .png
-        const iconPath = process.platform === 'win32'
-            ? path.join(__dirname, '../../assets/icon.ico')
-            : path.join(__dirname, '../../assets/icon.png');
+        let iconPath;
+        if (process.platform === 'win32') {
+            // Farklı yolları dene
+            const possiblePaths = [
+                path.join(__dirname, '../../assets/new-icon.ico'),
+                path.join(__dirname, '../../assets/icon.ico'),
+                path.join(process.resourcesPath, 'assets/new-icon.ico'),
+                path.join(process.resourcesPath, 'assets/icon.ico'),
+                path.resolve(__dirname, '../../assets/new-icon.ico'),
+                path.resolve(__dirname, '../../assets/icon.ico')
+            ];
 
-        this.tray = new Tray(iconPath);
+            iconPath = possiblePaths.find(p => fs.existsSync(p)) || possiblePaths[0];
+        } else {
+            iconPath = path.join(__dirname, '../../assets/icon.png');
+        }
+
+        console.log('Tray icon path:', iconPath);
+        console.log('Icon exists:', fs.existsSync(iconPath));
+
+        try {
+            this.tray = new Tray(iconPath);
+        } catch (error) {
+            console.error('Tray icon oluşturma hatası:', error);
+            // Fallback: 16x16 boş bir icon oluştur
+            this.tray = new Tray(nativeImage.createEmpty());
+        }
 
         const contextMenu = Menu.buildFromTemplate([
             {
@@ -63,8 +86,40 @@ class TrayManager {
         this.tray.setToolTip('YouTube Music Discord RPC - Çalışıyor');
         this.tray.setContextMenu(contextMenu);
 
-        // Tray icon'u görünür kılmak için title da ayarla
-        this.tray.setTitle('YTM');
+        // Windows'ta title ayarlamayalım, sorun çıkarabilir
+        if (process.platform !== 'win32') {
+            this.tray.setTitle('YTM');
+        }
+
+        // Tray icon'unun başarıyla oluşturulduğunu kontrol et
+        if (this.tray && !this.tray.isDestroyed()) {
+            console.log('Tray icon başarıyla oluşturuldu');
+            console.log('Tray bounds:', this.tray.getBounds());
+
+            // Windows bildirim alanında görünür olması için - hata kontrolü ile
+            try {
+                this.tray.displayBalloon({
+                    title: 'YouTube Music Discord RPC',
+                    content: 'Uygulama sistem tepsisinde çalışıyor'
+                });
+            } catch (balloonError) {
+                console.log('Balloon notification hatası (normal):', balloonError.message);
+            }
+
+            // Tray'e tıklama olayları
+            this.tray.on('click', () => {
+                console.log('Tray icon tıklandı');
+                this.onShowMainWindow();
+            });
+
+            this.tray.on('right-click', () => {
+                console.log('Tray icon sağ tıklandı');
+                this.tray.popUpContextMenu();
+            });
+
+        } else {
+            console.error('Tray icon oluşturulamadı!');
+        }
 
         // Double click to show main window
         this.tray.on('double-click', () => {
