@@ -2,6 +2,7 @@ import { Menu, Tray, app, dialog, nativeImage } from 'electron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
+import APP_CONFIG from '../utils/config.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -70,19 +71,21 @@ class TrayManager {
             }
         }
 
-        console.log('Tray icon path:', iconPath);
-        console.log('Icon exists:', iconPath ? fs.existsSync(iconPath) : false);
-        console.log('Icon image empty:', iconImage.isEmpty());
-        console.log('Icon image size:', iconImage.getSize());
+        if (APP_CONFIG.development.isDev) {
+            console.log('Tray icon path:', iconPath);
+            console.log('Icon exists:', iconPath ? fs.existsSync(iconPath) : false);
+            console.log('Icon image empty:', iconImage.isEmpty());
+            console.log('Icon image size:', iconImage.getSize());
+        }
 
         try {
             this.tray = new Tray(iconImage);
-            console.log('Tray icon created successfully');
+            if (APP_CONFIG.development.isDev) console.log('Tray icon created successfully');
         } catch (error) {
             console.error('Tray icon creation error:', error);
             // Fallback: create empty icon
             this.tray = new Tray(nativeImage.createEmpty());
-            console.log('Fallback tray icon created');
+            if (APP_CONFIG.development.isDev) console.log('Fallback tray icon created');
         }
 
         const contextMenu = Menu.buildFromTemplate([
@@ -134,17 +137,19 @@ class TrayManager {
 
         // Check if tray icon was created successfully
         if (this.tray && !this.tray.isDestroyed()) {
-            console.log('Tray icon created successfully');
-            console.log('Tray bounds:', this.tray.getBounds());
+            if (APP_CONFIG.development.isDev) {
+                console.log('Tray icon created successfully');
+                console.log('Tray bounds:', this.tray.getBounds());
+            }
 
             // Tray click events
             this.tray.on('click', () => {
-                console.log('Tray icon clicked');
+                if (APP_CONFIG.development.isDev) console.log('Tray icon clicked');
                 this.onShowMainWindow();
             });
 
             this.tray.on('right-click', () => {
-                console.log('Tray icon right-clicked');
+                if (APP_CONFIG.development.isDev) console.log('Tray icon right-clicked');
                 this.tray.popUpContextMenu();
             });
 

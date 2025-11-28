@@ -4,7 +4,7 @@ const APP_CONFIG = {
     },
 
     music: {
-        url: "http://music.youtube.com"
+        url: "https://music.youtube.com"
     },
 
     widget: {

@@ -5,13 +5,51 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>YouTube Music Widget</title>
-    <link rel="stylesheet" href="widget.css">
+    <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
-    <div class="main">
-        <div id="widget-content">
-            <div class="no-music">Waiting for music information...</div>
+    <!-- Main Container -->
+    <div class="flex flex-col justify-center items-center m-0 p-3 font-sans border-4 border-white/20 bg-black/80 hover:bg-black text-white rounded-2xl backdrop-blur-sm select-none overflow-hidden w-full h-full transition-all duration-300">
+
+        <!-- Music Content -->
+        <div id="widget-content" class="flex justify-between items-center w-full gap-2">
+            <div name="music-image" class="size-20 rounded-lg object-cover shrink-0 shadow-lg" alt="Music Cover Art"></div>
+
+            <div class="flex flex-col gap-1 w-full">
+                <!-- Music Title and Artists -->
+                <div class="flex flex-col justify-center items-start text-start text-sm font-bold text-white">
+                    <span name="music-name"></span>
+                    <span name="music-artists" class="opacity-70"></span>
+                </div>
+
+                <!-- Progress Bar -->
+                <div class="bg-white/20 h-1 rounded-full overflow-hidden">
+                    <div name="music-progress" class="h-full bg-[#1db954] duration-1000"></div>
+                </div>
+
+                <div class="flex justify-center items-center gap-2 text-white">
+                    <!-- Previous Button -->
+                    <button name="music-previous" class="bg-white/10 hover:bg-white/20 size-6 rounded-2xl flex items-center justify-center duration-200" title="Previous">
+                        <i class="icon-[mdi--skip-previous]"></i>
+                    </button>
+
+                    <!-- Play Button -->
+                    <button name="music-play" class="bg-[#1db954]/30 hover:bg-[#1db954]/50 size-6 rounded-2xl flex items-center justify-center duration-200" title="Play/Pause">
+                        <i class="icon-[mdi--play]"></i>
+                    </button>
+
+                    <!-- Pause Button -->
+                    <button name="music-pause" class="bg-[#1db954]/30 hover:bg-[#1db954]/50  size-6 rounded-2xl flex items-center justify-center duration-200" title="Pause">
+                        <i class="icon-[mdi--pause]"></i>
+                    </button>
+
+                    <!-- Next Button -->
+                    <button name="music-next" class="bg-white/10 hover:bg-white/20 size-6 rounded-2xl flex items-center justify-center duration-200" title="Next">
+                        <i class="icon-[mdi--skip-next]"></i>
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 

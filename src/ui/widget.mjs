@@ -7,10 +7,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 class WidgetManager {
-    constructor() {
+    constructor(windowManager = null) {
         this.widgetWindow = null;
         this.currentMusicData = null;
         this.widgetTemplatePath = path.join(__dirname, 'templates', 'widget.html');
+        this.windowManager = windowManager;
         this.setupIpcHandlers();
     }
 
@@ -24,6 +25,41 @@ class WidgetManager {
                 this.widgetWindow.setPosition(x, y);
             }
         });
+
+        ipcMain.on('music-control', (_, action) => {
+            this.handleMusicControl(action);
+        });
+    }
+
+    handleMusicControl(action) {
+        // Use window manager's music control if available
+        if (this.windowManager && this.windowManager.executeMusicControl) {
+            this.windowManager.executeMusicControl(action);
+        } else {
+            // Fallback: Send music control to main window directly
+            const mainWindow = BrowserWindow.getAllWindows().find(w => !w.isModal() && w.webContents.getURL().includes('music.youtube.com'));
+
+            if (mainWindow && !mainWindow.isDestroyed()) {
+                let script = '';
+                switch (action) {
+                    case 'play-pause':
+                        script = 'document.querySelector("#play-pause-button")?.click();';
+                        break;
+                    case 'next':
+                        script = 'document.querySelector(".next-button")?.click();';
+                        break;
+                    case 'previous':
+                        script = 'document.querySelector(".previous-button")?.click();';
+                        break;
+                }
+
+                if (script) {
+                    mainWindow.webContents.executeJavaScript(script).catch(err => {
+                        console.error('Error executing music control:', err);
+                    });
+                }
+            }
+        }
     }
 
     create() {
@@ -35,7 +71,7 @@ class WidgetManager {
         const { height: screenHeight, width: screenWidth } = screen.getPrimaryDisplay().workAreaSize;
 
         const width = 320;
-        const height = 100;
+        const height = 180;
         const padding = 40;
 
         this.widgetWindow = new BrowserWindow({
