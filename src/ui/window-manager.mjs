@@ -88,7 +88,7 @@ class WindowManager {
             }
         });
 
-        this.mainWindow.loadURL('http://music.youtube.com');
+        this.mainWindow.loadURL('https://music.youtube.com');
 
         return this.mainWindow;
     }
@@ -115,6 +115,42 @@ class WindowManager {
         globalShortcut.register('Ctrl+Shift+M', () => {
             this.showMainWindow();
         });
+
+        // Media control shortcuts
+        globalShortcut.register('MediaPlayPause', () => {
+            this.executeMusicControl('play-pause');
+        });
+
+        globalShortcut.register('MediaNextTrack', () => {
+            this.executeMusicControl('next');
+        });
+
+        globalShortcut.register('MediaPreviousTrack', () => {
+            this.executeMusicControl('previous');
+        });
+    }
+
+    executeMusicControl(action) {
+        if (this.mainWindow && !this.mainWindow.isDestroyed()) {
+            let script = '';
+            switch (action) {
+                case 'play-pause':
+                    script = 'document.querySelector("#play-pause-button")?.click();';
+                    break;
+                case 'next':
+                    script = 'document.querySelector(".next-button")?.click();';
+                    break;
+                case 'previous':
+                    script = 'document.querySelector(".previous-button")?.click();';
+                    break;
+            }
+
+            if (script) {
+                this.mainWindow.webContents.executeJavaScript(script).catch(err => {
+                    console.error('Error executing music control:', err);
+                });
+            }
+        }
     }
 
     getMainWindow() {
