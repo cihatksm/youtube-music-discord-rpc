@@ -61,9 +61,9 @@ class DiscordRPCManager {
         }
 
         const buttons = [
-            { label: 'cihatksm.com', url: 'https://cihatksm.com' }
+            { label: '🎵 Youtube Music\'te Dinle', url: data.songUrl || 'https://music.youtube.com', pausedSee: false },
+            { label: '💖 cihatksm.com', url: 'https://cihatksm.com', pausedSee: true }
         ];
-        if (data.songUrl) buttons.push({ label: 'YouTube Music\'te Dinle', url: data.songUrl });
 
         const object = {
             name: data.name,
@@ -72,7 +72,7 @@ class DiscordRPCManager {
             largeImageKey: data.imageUrl,
             startTimestamp: Date.now() - (Number(data.times.musicNow) * 1000),
             endTimestamp: Date.now() + (Number(data.times.musicMax) * 1000) - (Number(data.times.musicNow) * 1000),
-            buttons
+            buttons: buttons.map(btn => ({ label: btn.label, url: btn.url }))
         };
 
         const isEqualDetails = this.oldMusicData?.name == data.name && this.oldMusicData?.artists == data.artists;
@@ -84,8 +84,7 @@ class DiscordRPCManager {
                 this.pauseChecker = this.pauseChecker + 1;
                 if (this.pauseChecker == 2) {
                     this.log('Music Paused');
-                    const pauseButtons = [{ label: 'cihatksm.com', url: 'https://cihatksm.com' }];
-                    if (data.songUrl) pauseButtons.push({ label: 'YouTube Music\'te Dinle', url: data.songUrl });
+                    const pauseButtons = buttons.filter(btn => btn.pausedSee).map(btn => ({ label: btn.label, url: btn.url }));
                     return this.setActivity({ name: data.name, details: data.name, state: data.artists, largeImageKey: data.imageUrl, buttons: pauseButtons });
                 }
                 return;
