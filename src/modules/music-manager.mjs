@@ -1,7 +1,7 @@
 class MusicManager {
-    constructor(discordRPC, widgetManager) {
+    constructor(discordRPC, windowManager) {
         this.discordRPC = discordRPC;
-        this.widgetManager = widgetManager;
+        this.windowManager = windowManager;
         this.currentMusicData = null;
     }
 
@@ -26,9 +26,9 @@ class MusicManager {
             this.discordRPC.setMusicActivity(data);
         }
 
-        // Update widget
-        if (this.widgetManager) {
-            this.widgetManager.updateMusicData(data);
+        // Update Windows thumbar buttons
+        if (this.windowManager) {
+            this.windowManager.updateThumbarButtons(!isPaused);
         }
     }
 

@@ -3,7 +3,6 @@ import 'colors'; // For console colors
 
 // Import modules
 import DiscordRPCManager from './modules/discord-rpc.mjs';
-import WidgetManager from './ui/widget.mjs';
 import TrayManager from './ui/tray.mjs';
 import WindowManager from './ui/window-manager.mjs';
 import UpdateManager from './utils/update-manager.mjs';
@@ -13,7 +12,6 @@ import APP_CONFIG from './utils/config.mjs';
 class Application {
     constructor() {
         this.discordRPC = null;
-        this.widgetManager = null;
         this.trayManager = null;
         this.windowManager = null;
         this.updateManager = null;
@@ -27,15 +25,12 @@ class Application {
     init() {
         // Initialize managers
         this.discordRPC = new DiscordRPCManager(APP_CONFIG.discord.clientId, this.isDev);
-        this.windowManager = new WindowManager(null, () => this.musicManager);
-        this.widgetManager = new WidgetManager(this.windowManager);
-        this.windowManager.widgetManager = this.widgetManager;
-        this.musicManager = new MusicManager(this.discordRPC, this.widgetManager);
+        this.windowManager = new WindowManager(() => this.musicManager);
+        this.musicManager = new MusicManager(this.discordRPC, this.windowManager);
         this.updateManager = new UpdateManager();
 
         this.trayManager = new TrayManager(
             () => this.showMainWindow(),
-            () => this.toggleWidget(),
             () => this.musicManager
         );
 
@@ -61,7 +56,7 @@ class Application {
         const mainWindow = this.windowManager.create();
 
         // Setup global shortcuts
-        this.windowManager.setupGlobalShortcuts(() => this.toggleWidget());
+        this.windowManager.setupGlobalShortcuts();
 
         // Create system tray (with delay for Windows)
         setTimeout(() => {
@@ -76,10 +71,6 @@ class Application {
 
     showMainWindow() {
         this.windowManager.showMainWindow();
-    }
-
-    toggleWidget() {
-        this.widgetManager.toggle();
     }
 
     setupAppEvents() {
