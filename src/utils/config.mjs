@@ -7,17 +7,7 @@ const APP_CONFIG = {
         url: "https://music.youtube.com"
     },
 
-    widget: {
-        defaultPosition: {
-            width: 300,
-            height: 160,
-            offsetX: 320,
-            offsetY: 20
-        }
-    },
-
     shortcuts: {
-        toggleWidget: 'Ctrl+Shift+W',
         showMainWindow: 'Ctrl+Shift+M'
     },
 

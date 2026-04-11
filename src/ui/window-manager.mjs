@@ -1,4 +1,4 @@
-import { BrowserWindow, screen, globalShortcut, ipcMain, dialog, app } from 'electron';
+import { BrowserWindow, screen, globalShortcut, ipcMain, app, nativeImage } from 'electron';
 import Store from 'electron-store';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,10 +7,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 class WindowManager {
-    constructor(widgetManager, getMusicManager = null) {
+    constructor(getMusicManager = null) {
         this.mainWindow = null;
         this.store = new Store();
-        this.widgetManager = widgetManager;
         this.getMusicManager = getMusicManager;
         this.isQuitting = false;
         this.setupIpcHandlers();
@@ -53,42 +52,19 @@ class WindowManager {
         });
 
         // Handle close event - hide to tray instead of quitting
-        this.mainWindow.on('close', async (event) => {
+        this.mainWindow.on('close', (event) => {
             if (!this.isQuitting && !app.isQuitting) {
                 event.preventDefault();
-
-                // Check if music is playing
-                const musicManager = this.getMusicManager ? this.getMusicManager() : null;
-                const currentMusic = musicManager ? musicManager.getCurrentMusicData() : null;
-
-                if (currentMusic && currentMusic.isPaused === false) {
-                    const response = await dialog.showMessageBox(this.mainWindow, {
-                        type: 'question',
-                        buttons: ['Send to Background', 'Exit', 'Cancel'],
-                        defaultId: 0,
-                        title: 'YouTube Music Playing',
-                        message: 'Music is currently playing. What would you like to do?',
-                        detail: `Playing: ${currentMusic.title || 'Unknown'} - ${currentMusic.artist || 'Unknown'}`
-                    });
-
-                    if (response.response === 0) { // Send to Background
-                        this.mainWindow.hide();
-                        setTimeout(() => this.widgetManager.create(), 500);
-                    } else if (response.response === 1) { // Exit
-                        app.isQuitting = true;
-                        this.isQuitting = true;
-                        app.quit();
-                    }
-                    // Do nothing if Cancel is selected
-                } else {
-                    // Send to background directly if no music is playing
-                    this.mainWindow.hide();
-                    setTimeout(() => this.widgetManager.create(), 500);
-                }
+                this.mainWindow.hide();
             }
         });
 
         this.mainWindow.loadURL('https://music.youtube.com');
+
+        // Set initial thumbar buttons once page loads
+        this.mainWindow.webContents.once('did-finish-load', () => {
+            this.updateThumbarButtons(false);
+        });
 
         return this.mainWindow;
     }
@@ -102,16 +78,9 @@ class WindowManager {
                 this.mainWindow.focus();
             }
         }
-        if (this.widgetManager.isOpen()) {
-            this.widgetManager.close();
-        }
     }
 
-    setupGlobalShortcuts(onToggleWidget) {
-        globalShortcut.register('Ctrl+Shift+W', () => {
-            onToggleWidget();
-        });
-
+    setupGlobalShortcuts() {
         globalShortcut.register('Ctrl+Shift+M', () => {
             this.showMainWindow();
         });
@@ -155,6 +124,31 @@ class WindowManager {
 
     getMainWindow() {
         return this.mainWindow;
+    }
+
+    updateThumbarButtons(isPlaying) {
+        if (!this.mainWindow || this.mainWindow.isDestroyed()) return;
+        if (process.platform !== 'win32') return;
+
+        const icon = (name) => nativeImage.createFromPath(path.join(__dirname, '../../assets', name));
+
+        this.mainWindow.setThumbarButtons([
+            {
+                tooltip: 'Önceki',
+                icon: icon('thumbar-prev.png'),
+                click: () => this.executeMusicControl('previous')
+            },
+            {
+                tooltip: isPlaying ? 'Duraklat' : 'Oynat',
+                icon: icon(isPlaying ? 'thumbar-pause.png' : 'thumbar-play.png'),
+                click: () => this.executeMusicControl('play-pause')
+            },
+            {
+                tooltip: 'Sonraki',
+                icon: icon('thumbar-next.png'),
+                click: () => this.executeMusicControl('next')
+            }
+        ]);
     }
 }
 

@@ -8,10 +8,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 class TrayManager {
-    constructor(onShowMainWindow, onToggleWidget, getMusicManager) {
+    constructor(onShowMainWindow, getMusicManager) {
         this.tray = null;
         this.onShowMainWindow = onShowMainWindow;
-        this.onToggleWidget = onToggleWidget;
         this.getMusicManager = getMusicManager;
     }
 
@@ -96,21 +95,10 @@ class TrayManager {
                     this.onShowMainWindow();
                 }
             },
-            {
-                label: 'Toggle Widget',
-                type: 'normal',
-                click: () => {
-                    this.onToggleWidget();
-                }
-            },
             { type: 'separator' },
             {
                 label: 'Shortcuts',
                 submenu: [
-                    {
-                        label: 'Widget: Ctrl+Shift+W',
-                        enabled: false
-                    },
                     {
                         label: 'Main Window: Ctrl+Shift+M',
                         enabled: false

@@ -21,6 +21,7 @@ window.addEventListener('DOMContentLoaded', () => {
             name: musicBar.querySelector('yt-formatted-string[class="title style-scope ytmusic-player-bar"]')?.innerText || '',
             artists: musicBar.querySelector('yt-formatted-string[class="byline style-scope ytmusic-player-bar complex-string"]')?.querySelector('a')?.innerText || '',
             imageUrl: findImageSrc(),
+            songUrl: window.location.href.includes('/watch') ? window.location.href : '',
             times: {
                 musicMin: progressBarAttr('aria-valuemin'),
                 musicMax: progressBarAttr('aria-valuemax'),
