@@ -1,6 +1,6 @@
 const APP_CONFIG = {
     discord: {
-        clientId: "1380509208176365789"
+        clientId: process.env.npm_lifecycle_event === 'dev' ? "758385144947671083" : "1380509208176365789"
     },
 
     music: {
@@ -8,7 +8,11 @@ const APP_CONFIG = {
     },
 
     shortcuts: {
-        showMainWindow: 'Ctrl+Shift+M'
+        showMainWindow: 'Ctrl+Shift+M',
+        playPause: 'MediaPlayPause',
+        nextTrack: 'MediaNextTrack',
+        previousTrack: 'MediaPreviousTrack',
+        refresh: 'Ctrl+R'
     },
 
     window: {
