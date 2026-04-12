@@ -1,8 +1,36 @@
 "use strict"
 
+const fs = require('node:fs');
+const path = require('node:path');
 const packageJson = require("./package.json");
 const builder = require("electron-builder");
 const Platform = builder.Platform;
+
+const versionFiles = fs.readdirSync("./versions").map(f => f.split('-v')[1].split('-Setup')[0]);
+const isThereVersionWithSameMajor = versionFiles.some(v => v.split('.')[0] === packageJson.version.split('.')[0]);
+
+if (isThereVersionWithSameMajor) {
+    const latestVersion = versionFiles.reduce((latest, current) => {
+        const latestParts = latest.split('.').map(Number);
+        const currentParts = current.split('.').map(Number);
+        for (let i = 0; i < latestParts.length; i++) {
+            if (currentParts[i] > latestParts[i]) {
+                return current;
+            } else if (currentParts[i] < latestParts[i]) {
+                return latest;
+            }
+        }
+        return latest;
+    }, "0.0.0");
+
+    const [major, minor, patch] = latestVersion.split('.').map(Number);
+
+    if (packageJson.version !== `${major}.${minor}.${patch + 1}`) {
+        packageJson.version = `${major}.${minor}.${patch + 1}`;
+        fs.writeFileSync("./package.json", JSON.stringify(packageJson, null, 2));
+        console.log(`✨ Version updated to ${packageJson.version}`);
+    }
+}
 
 /**
 * @type {import('electron-builder').Configuration}
@@ -66,8 +94,6 @@ const buildRawOptions = {
 }
 
 // Build öncesi out klasörünü güvenli biçimde temizle
-const fs = require('fs');
-const path = require('path');
 const outDir = path.join(__dirname, 'out');
 
 if (fs.existsSync(outDir)) {
@@ -87,25 +113,7 @@ builder.build(buildRawOptions).then((result) => {
 
     const setupFile = fs.readdirSync(outDir).find(f => f.endsWith('Setup.exe'));
     if (setupFile) {
-        if (!fs.existsSync(versionsDir)) {
-            fs.mkdirSync(versionsDir);
-        }
-
-        const setupFiles = fs.readdirSync(versionsDir).filter(f => f.endsWith('Setup.exe'));
-        if (setupFiles.length >= 10) {
-
-            const filesWithStats = setupFiles.map(f => {
-                const filePath = path.join(versionsDir, f);
-                return { file: f, time: fs.statSync(filePath).mtime.getTime() };
-            });
-
-            filesWithStats.sort((a, b) => a.time - b.time); // en eski başta
-
-            const oldest = filesWithStats[0];
-            fs.unlinkSync(path.join(versionsDir, oldest.file));
-
-            console.log(`Oldest setup file deleted: ${oldest.file}`);
-        }
+        if (!fs.existsSync(versionsDir)) fs.mkdirSync(versionsDir);
 
         const src = path.join(outDir, setupFile);
         const dest = path.join(versionsDir, setupFile);

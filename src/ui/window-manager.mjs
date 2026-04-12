@@ -130,7 +130,10 @@ class WindowManager {
         if (!this.mainWindow || this.mainWindow.isDestroyed()) return;
         if (process.platform !== 'win32') return;
 
-        const icon = (name) => nativeImage.createFromPath(path.join(__dirname, '../../assets', name));
+        const assetsDir = app.isPackaged
+            ? path.join(process.resourcesPath, 'assets')
+            : path.join(__dirname, '../../assets');
+        const icon = (name) => nativeImage.createFromPath(path.join(assetsDir, name));
 
         this.mainWindow.setThumbarButtons([
             {
