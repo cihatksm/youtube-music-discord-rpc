@@ -1,54 +1,80 @@
 const { ipcRenderer } = require('electron')
 
 window.addEventListener('DOMContentLoaded', () => {
+    // Media Control Function for MediaSession
+    const controlMusic = (action) => {
+        switch (action) {
+            case 'play':
+            case 'pause':
+            case 'play-pause':
+                document.querySelector('#play-pause-button')?.click();
+                break;
+            case 'next':
+                document.querySelector('.next-button')?.click();
+                break;
+            case 'previous':
+                document.querySelector('.previous-button')?.click();
+                break;
+        }
+    };
+
     function getMusicDetails() {
         const musicBar = document.getElementsByTagName('ytmusic-player-bar')[0];
+        if (!musicBar) return null;
+
         const progressBarAttr = (x) => musicBar.querySelector('tp-yt-paper-slider[id="progress-bar"]')?.attributes[x]?.value;
-        // Robust image selector: try multiple DOM locations observed in player markup
+        
         const findImageSrc = () => {
-            // Preferred: yt-img-shadow with id thumbnail
-            let img = musicBar.querySelector('yt-img-shadow#thumbnail img');
-            // Fallbacks: specific container, common class, any yt-img-shadow, then any img
-            img = img || musicBar.querySelector('#song-image img');
-            img = img || musicBar.querySelector('.thumbnail img');
-            img = img || musicBar.querySelector('img.image');
-            img = img || musicBar.querySelector('yt-img-shadow img');
-            img = img || musicBar.querySelector('img');
+            let img = musicBar.querySelector('yt-img-shadow#thumbnail img') || 
+                      musicBar.querySelector('#song-image img') || 
+                      musicBar.querySelector('.thumbnail img') || 
+                      musicBar.querySelector('img.image') || 
+                      musicBar.querySelector('yt-img-shadow img') || 
+                      musicBar.querySelector('img');
             return img?.src || '';
         };
 
-        const name = musicBar.querySelector('yt-formatted-string[class="title style-scope ytmusic-player-bar"]')?.innerText || '';
-        const artists = musicBar.querySelector('yt-formatted-string[class="byline style-scope ytmusic-player-bar complex-string"]')?.querySelector('a')?.innerText || '';
+        // More specific selectors for the actual song info
+        const contentInfo = musicBar.querySelector('.content-info-wrapper');
+        const name = contentInfo?.querySelector('.title')?.innerText || '';
+        let artists = contentInfo?.querySelector('.byline')?.innerText || '';
+        
+        // Clean up artists: Remove view count, year or album info after the dot
+        if (artists.includes('•')) {
+            artists = artists.split('•')[0].trim();
+        }
+        
         const imageUrl = findImageSrc();
 
         const musicDetails = {
             name: name,
             artists: artists,
             imageUrl: imageUrl,
-            songUrl: window.location.href.includes('/watch') ? window.location.href : '',
+            songUrl: window.location.href,
             times: {
-                musicMin: progressBarAttr('aria-valuemin'),
-                musicMax: progressBarAttr('aria-valuemax'),
-                musicNow: progressBarAttr('aria-valuenow')
+                musicMin: progressBarAttr('aria-valuemin') || 0,
+                musicMax: progressBarAttr('aria-valuemax') || 0,
+                musicNow: progressBarAttr('aria-valuenow') || 0
             }
         };
 
-        // Update Windows System Media Transport Controls (SMTC)
-        if ('mediaSession' in navigator) {
+        // Windows SMTC Integration
+        if ('mediaSession' in navigator && name) {
             navigator.mediaSession.metadata = new MediaMetadata({
                 title: name,
                 artist: artists,
                 artwork: imageUrl ? [{ src: imageUrl }] : []
             });
 
-            // Check play button state for Windows SMTC
+            // Action Handlers for Windows Media Controls
+            navigator.mediaSession.setActionHandler('play', () => controlMusic('play'));
+            navigator.mediaSession.setActionHandler('pause', () => controlMusic('pause'));
+            navigator.mediaSession.setActionHandler('previoustrack', () => controlMusic('previous'));
+            navigator.mediaSession.setActionHandler('nexttrack', () => controlMusic('next'));
+
             const playButton = musicBar.querySelector('#play-pause-button');
-            const isPlayingStr = playButton?.getAttribute('aria-label');
-            // Check for localized 'Pause' or 'Duraklat'
-            const isPlaying = isPlayingStr && (
-                isPlayingStr.toLowerCase().includes('pause') || 
-                isPlayingStr.toLowerCase().includes('duraklat')
-            );
+            const isPlayingStr = playButton?.getAttribute('aria-label') || '';
+            const isPlaying = isPlayingStr.toLowerCase().includes('pause') || isPlayingStr.toLowerCase().includes('duraklat');
             
             navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
         }
@@ -56,5 +82,12 @@ window.addEventListener('DOMContentLoaded', () => {
         return musicDetails;
     }
 
-    setInterval(() => ipcRenderer.send('music', getMusicDetails()), 1000);
-});
+    setInterval(() => {
+        try {
+            const details = getMusicDetails();
+            if (details) ipcRenderer.send('music', details);
+        } catch (err) {
+            // Silently fail to keep interval running
+        }
+    }, 1000);
+});
