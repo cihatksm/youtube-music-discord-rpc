@@ -1,6 +1,9 @@
 import { app, BrowserWindow, ipcMain, globalShortcut } from 'electron';
 import 'colors'; // For console colors
 
+// Set AppUserModelId for Windows
+app.setAppUserModelId('com.cihatksm.youtube-music-discord-rpc');
+
 // Import modules
 import DiscordRPCManager from './modules/discord-rpc.mjs';
 import TrayManager from './ui/tray.mjs';

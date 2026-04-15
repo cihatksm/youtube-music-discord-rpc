@@ -17,10 +17,14 @@ window.addEventListener('DOMContentLoaded', () => {
             return img?.src || '';
         };
 
+        const name = musicBar.querySelector('yt-formatted-string[class="title style-scope ytmusic-player-bar"]')?.innerText || '';
+        const artists = musicBar.querySelector('yt-formatted-string[class="byline style-scope ytmusic-player-bar complex-string"]')?.querySelector('a')?.innerText || '';
+        const imageUrl = findImageSrc();
+
         const musicDetails = {
-            name: musicBar.querySelector('yt-formatted-string[class="title style-scope ytmusic-player-bar"]')?.innerText || '',
-            artists: musicBar.querySelector('yt-formatted-string[class="byline style-scope ytmusic-player-bar complex-string"]')?.querySelector('a')?.innerText || '',
-            imageUrl: findImageSrc(),
+            name: name,
+            artists: artists,
+            imageUrl: imageUrl,
             songUrl: window.location.href.includes('/watch') ? window.location.href : '',
             times: {
                 musicMin: progressBarAttr('aria-valuemin'),
@@ -28,6 +32,26 @@ window.addEventListener('DOMContentLoaded', () => {
                 musicNow: progressBarAttr('aria-valuenow')
             }
         };
+
+        // Update Windows System Media Transport Controls (SMTC)
+        if ('mediaSession' in navigator) {
+            navigator.mediaSession.metadata = new MediaMetadata({
+                title: name,
+                artist: artists,
+                artwork: imageUrl ? [{ src: imageUrl }] : []
+            });
+
+            // Check play button state for Windows SMTC
+            const playButton = musicBar.querySelector('#play-pause-button');
+            const isPlayingStr = playButton?.getAttribute('aria-label');
+            // Check for localized 'Pause' or 'Duraklat'
+            const isPlaying = isPlayingStr && (
+                isPlayingStr.toLowerCase().includes('pause') || 
+                isPlayingStr.toLowerCase().includes('duraklat')
+            );
+            
+            navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+        }
 
         return musicDetails;
     }
