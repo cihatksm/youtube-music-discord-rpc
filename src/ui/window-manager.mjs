@@ -84,19 +84,6 @@ class WindowManager {
         globalShortcut.register('Ctrl+Shift+M', () => {
             this.showMainWindow();
         });
-
-        // Media control shortcuts
-        globalShortcut.register('MediaPlayPause', () => {
-            this.executeMusicControl('play-pause');
-        });
-
-        globalShortcut.register('MediaNextTrack', () => {
-            this.executeMusicControl('next');
-        });
-
-        globalShortcut.register('MediaPreviousTrack', () => {
-            this.executeMusicControl('previous');
-        });
     }
 
     executeMusicControl(action) {
