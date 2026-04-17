@@ -7,13 +7,13 @@ window.addEventListener('DOMContentLoaded', () => {
             case 'play':
             case 'pause':
             case 'play-pause':
-                document.querySelector('#play-pause-button')?.click();
+                (document.querySelector('#play-pause-button') || document.querySelector('#play-pause-button-mweb') || document.querySelector('.play-pause-button'))?.click();
                 break;
             case 'next':
-                document.querySelector('.next-button')?.click();
+                (document.querySelector('.next-button') || document.querySelector('.next-button.style-scope'))?.click();
                 break;
             case 'previous':
-                document.querySelector('.previous-button')?.click();
+                (document.querySelector('.previous-button') || document.querySelector('.previous-button.style-scope'))?.click();
                 break;
         }
     };
@@ -22,43 +22,219 @@ window.addEventListener('DOMContentLoaded', () => {
         const musicBar = document.getElementsByTagName('ytmusic-player-bar')[0];
         if (!musicBar) return null;
 
-        const progressBarAttr = (x) => musicBar.querySelector('tp-yt-paper-slider[id="progress-bar"]')?.attributes[x]?.value;
-        
-        const findImageSrc = () => {
-            let img = musicBar.querySelector('yt-img-shadow#thumbnail img') || 
-                      musicBar.querySelector('#song-image img') || 
-                      musicBar.querySelector('.thumbnail img') || 
-                      musicBar.querySelector('img.image') || 
-                      musicBar.querySelector('yt-img-shadow img') || 
-                      musicBar.querySelector('img');
-            return img?.src || '';
+        // Helper: try multiple selectors and return first match
+        const qFirst = (selectors, root = musicBar) => {
+            for (const sel of selectors) {
+                try {
+                    const el = root.querySelector(sel);
+                    if (el) return el;
+                } catch (e) {
+                    // ignore invalid selector
+                }
+            }
+            return null;
         };
 
-        // More specific selectors for the actual song info
-        const contentInfo = musicBar.querySelector('.content-info-wrapper');
-        const name = contentInfo?.querySelector('.title')?.innerText || '';
-        let artists = contentInfo?.querySelector('.byline')?.innerText || '';
-        
-        // Clean up artists: Remove view count, year or album info after the dot
-        if (artists.includes('•')) {
-            artists = artists.split('•')[0].trim();
+        // Progress slider (desktop and mweb use same id but may move in DOM)
+        const progressSlider = qFirst(['tp-yt-paper-slider#progress-bar', 'tp-yt-paper-slider[id="progress-bar"]', '#progress-bar', 'tp-yt-paper-slider']) || document.querySelector('tp-yt-paper-slider#progress-bar');
+
+        const progressBarAttr = (x) => progressSlider?.getAttribute(x) || progressSlider?.attributes?.[x]?.value || null;
+
+        // Image lookup with several fallbacks (desktop / mweb)
+        const findImageSrc = () => {
+            const imgSelectors = [
+                'yt-img-shadow#thumbnail img',
+                '#song-image img',
+                '.mweb-thumbnail-image-wrapper img.thumbnail',
+                '.thumbnail img',
+                '.thumbnail-image-wrapper img',
+                '.thumbnail-image-wrapper',
+                '.thumbnail-image',
+                '.thumbnail',
+                '.thumbnail-image-wrapper img',
+                '.thumbnail-image img',
+                'img.image',
+                'yt-img-shadow img',
+                'img'
+            ];
+
+            const candidates = [];
+            for (const sel of imgSelectors) {
+                try {
+                    const el = musicBar.querySelector(sel) || document.querySelector(sel);
+                    if (el) candidates.push(el);
+                } catch (e) {
+                    // ignore invalid selector
+                }
+            }
+
+            // also include some wrapper fallbacks
+            if (!candidates.length) {
+                const wrappers = musicBar.querySelectorAll('.thumbnail-image-wrapper, .mweb-thumbnail-image-wrapper, .thumbnail-wrapper, .thumbnail-image, .image');
+                for (const w of wrappers) candidates.push(w);
+            }
+
+            const tryImg = (img) => {
+                if (!img) return '';
+                const src = img.currentSrc || img.src || img.getAttribute && (img.getAttribute('src') || img.getAttribute('data-src') || img.getAttribute('data-thumb') || img.getAttribute('data-thumbnail') || img.getAttribute('data-srcset')) || '';
+                if (src) return src;
+                const srcset = img.getAttribute && img.getAttribute('srcset');
+                if (srcset) {
+                    const first = srcset.split(',')[0].trim().split(' ')[0];
+                    if (first) return first;
+                }
+                return '';
+            };
+
+            for (const el of candidates) {
+                if (!el) continue;
+                // If element is img
+                if (el.tagName && el.tagName.toLowerCase() === 'img') {
+                    const v = tryImg(el);
+                    if (v) return v;
+                }
+
+                // If element contains an img
+                const imgDesc = el.querySelector && el.querySelector('img');
+                if (imgDesc) {
+                    const v = tryImg(imgDesc);
+                    if (v) return v;
+                }
+
+                // Check style background-image
+                try {
+                    const bg = (el.style && el.style.backgroundImage) || (window.getComputedStyle && window.getComputedStyle(el).backgroundImage) || '';
+                    if (bg && bg !== 'none') {
+                        const m = bg.match(/url\(["']?(.*?)["']?\)/);
+                        if (m && m[1]) return m[1];
+                    }
+                } catch (e) {
+                    // ignore
+                }
+
+                // Data attributes on wrapper
+                const dataSrc = el.getAttribute && (el.getAttribute('data-src') || el.getAttribute('data-thumbnail') || el.getAttribute('data-thumb') || el.getAttribute('data-image'));
+                if (dataSrc) return dataSrc;
+            }
+
+            // meta og:image or link image_src
+            const meta = document.querySelector('meta[property="og:image"], meta[name="og:image"], link[rel="image_src"]');
+            if (meta) return meta.getAttribute('content') || meta.getAttribute('href') || '';
+
+            // navigator.mediaSession artwork fallback
+            try {
+                const m = navigator.mediaSession && navigator.mediaSession.metadata;
+                if (m && m.artwork && m.artwork[0] && m.artwork[0].src) return m.artwork[0].src;
+            } catch (e) {
+                // ignore
+            }
+
+            return '';
+        };
+
+        // Title / artist fallbacks
+        const nameEl = qFirst(['.content-info-wrapper .title', '.middle-controls .title', '.title', 'yt-formatted-string.title', '.content-info-wrapper yt-formatted-string.title']);
+        const name = nameEl?.innerText?.trim() || '';
+
+        let artists = '';
+        const artistsEl = qFirst(['.content-info-wrapper .byline', '.byline', '.byline-wrapper .subtitle .byline', '.byline-wrapper', '.content-info-wrapper .subtitle .byline']);
+        artists = artistsEl?.innerText?.trim() || '';
+        if (!artists) {
+            artists = musicBar.querySelector('.subtitle')?.innerText?.trim() || '';
         }
-        
+        if (artists.includes('•')) artists = artists.split('•')[0].trim();
+
         const imageUrl = findImageSrc();
+
+        // Times: prefer progress slider attributes, fallback to parsing time-info text like "0:26 / 3:03"
+        let musicMin = progressBarAttr('aria-valuemin') || progressBarAttr('aria-min') || 0;
+        let musicMax = progressBarAttr('aria-valuemax') || progressBarAttr('aria-max') || 0;
+        let musicNow = progressBarAttr('aria-valuenow') || progressBarAttr('aria-now') || 0;
+
+        const timeInfoText = musicBar.querySelector('.time-info')?.innerText || musicBar.querySelector('#hover-time-info')?.innerText || '';
+        if ((!musicNow || Number(musicNow) === 0) && timeInfoText && timeInfoText.includes('/')) {
+            const [nowStr, totalStr] = timeInfoText.split('/').map(s => s.trim());
+            const toSeconds = (str) => {
+                const parts = str.split(':').map(Number);
+                if (parts.length === 2) return parts[0] * 60 + (parts[1] || 0);
+                if (parts.length === 3) return parts[0] * 3600 + (parts[1] || 0) * 60 + (parts[2] || 0);
+                return Number(str) || 0;
+            };
+            musicNow = toSeconds(nowStr);
+            musicMax = toSeconds(totalStr);
+            musicMin = 0;
+        }
+
+        // Try to resolve a canonical song URL from the player DOM
+        const findSongUrl = () => {
+            try {
+                // Search anchors inside player first
+                const anchors = Array.from(musicBar.querySelectorAll('a[href]'));
+                const candidates = anchors.map(a => a.getAttribute('href')).filter(Boolean);
+
+                // scoring for best candidate
+                const scoreHref = (href) => {
+                    const h = (href || '').toString().toLowerCase();
+                    if (!h || h.startsWith('javascript:') || h === '#') return 0;
+                    let score = 0;
+                    if (h.includes('mpre')) score += 8; // youtube-music ids often include MPRE
+                    if (h.includes('watch')) score += 7;
+                    if (h.includes('browse')) score += 6;
+                    if (h.includes('/music') || h.includes('music.youtube')) score += 5;
+                    if (h.includes('video') || h.includes('v=')) score += 4;
+                    if (h.includes('playlist')) score += 1;
+                    // deprioritize channel links
+                    if (h.includes('channel') || h.includes('user')) score -= 2;
+                    return score;
+                };
+
+                let best = null;
+                let bestScore = 0;
+                for (const c of candidates) {
+                    try {
+                        const s = scoreHref(c);
+                        if (s > bestScore) {
+                            bestScore = s;
+                            best = c;
+                        }
+                    } catch (e) { }
+                }
+
+                if (best) {
+                    try {
+                        return new URL(best, window.location.origin).href;
+                    } catch (e) {
+                        return best;
+                    }
+                }
+
+                // fallback: canonical link
+                const canonical = document.querySelector('link[rel="canonical"]');
+                if (canonical && canonical.href) return canonical.href;
+
+                // fallback: meta og:url
+                const og = document.querySelector('meta[property="og:url"], meta[name="og:url"]');
+                if (og) return og.getAttribute('content') || '';
+
+                return window.location.href;
+            } catch (e) {
+                return window.location.href;
+            }
+        };
 
         const musicDetails = {
             name: name,
             artists: artists,
             imageUrl: imageUrl,
-            songUrl: window.location.href,
+            songUrl: findSongUrl() || window.location.href,
             times: {
-                musicMin: progressBarAttr('aria-valuemin') || 0,
-                musicMax: progressBarAttr('aria-valuemax') || 0,
-                musicNow: progressBarAttr('aria-valuenow') || 0
+                musicMin: musicMin,
+                musicMax: musicMax,
+                musicNow: musicNow
             }
         };
 
-        // Windows SMTC Integration
+        // Windows SMTC / MediaSession Integration and robust play-state detection (desktop + mweb)
         if ('mediaSession' in navigator && name) {
             navigator.mediaSession.metadata = new MediaMetadata({
                 title: name,
@@ -66,28 +242,174 @@ window.addEventListener('DOMContentLoaded', () => {
                 artwork: imageUrl ? [{ src: imageUrl }] : []
             });
 
-            // Action Handlers for Windows Media Controls
             navigator.mediaSession.setActionHandler('play', () => controlMusic('play'));
             navigator.mediaSession.setActionHandler('pause', () => controlMusic('pause'));
             navigator.mediaSession.setActionHandler('previoustrack', () => controlMusic('previous'));
             navigator.mediaSession.setActionHandler('nexttrack', () => controlMusic('next'));
 
-            const playButton = musicBar.querySelector('#play-pause-button');
-            const isPlayingStr = playButton?.getAttribute('aria-label') || '';
-            const isPlaying = isPlayingStr.toLowerCase().includes('pause') || isPlayingStr.toLowerCase().includes('duraklat');
-            
+            const playButton = musicBar.querySelector('#play-pause-button') || musicBar.querySelector('#play-pause-button-mweb') || musicBar.querySelector('.play-pause-button') || document.querySelector('#play-pause-button') || document.querySelector('#play-pause-button-mweb');
+
+            const isPlayingStr = playButton?.getAttribute('aria-label') || playButton?.title || playButton?.getAttribute('label') || '';
+            const isPlaying = isPlayingStr.toLowerCase().includes('pause') || isPlayingStr.toLowerCase().includes('duraklat') || playButton?.getAttribute('aria-pressed') === 'true' || playButton?.classList?.contains('playing');
+
             navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
         }
 
         return musicDetails;
     }
 
-    setInterval(() => {
+    // Deduplicated sender: only send when payload changes
+    let lastSentHash = null;
+    const hashDetails = (d) => {
         try {
-            const details = getMusicDetails();
-            if (details) ipcRenderer.send('music', details);
+            return [d?.name || '', d?.artists || '', d?.imageUrl || '', d?.songUrl || '', Number(d?.times?.musicNow) || 0, Number(d?.times?.musicMax) || 0].join('|');
+        } catch (e) {
+            return JSON.stringify(d || {});
+        }
+    };
+
+    const sendIfChanged = (details) => {
+        if (!details) return;
+        const h = hashDetails(details);
+        if (h === lastSentHash) return;
+        lastSentHash = h;
+        ipcRenderer.send('music', details);
+    };
+
+    // Try reading metadata from navigator.mediaSession (site may set this)
+    const readFromMediaSession = () => {
+        try {
+            const m = navigator.mediaSession && navigator.mediaSession.metadata;
+            if (!m) return null;
+            const title = m.title || '';
+            const artist = m.artist || '';
+            const artwork = (m.artwork && m.artwork[0] && m.artwork[0].src) || '';
+            if (!title && !artist) return null;
+            return { name: title, artists: artist, imageUrl: artwork };
+        } catch (e) {
+            return null;
+        }
+    };
+
+    // Attach listeners to any audio element we can find to get accurate time/duration updates
+    let audioAttached = false;
+    const attachAudioListeners = () => {
+        try {
+            const audios = Array.from(document.querySelectorAll('audio'));
+            if (!audios.length) return;
+            const audio = audios.find(a => a.readyState > 0) || audios[0];
+            if (!audio || audio._rpcAttached) return;
+            audio._rpcAttached = true;
+
+            const throttled = (() => {
+                let last = 0;
+                return (fn, min = 800) => {
+                    const now = Date.now();
+                    if (now - last > min) {
+                        last = now;
+                        fn();
+                    }
+                };
+            })();
+
+            const updateFromAudio = () => {
+                const base = getMusicDetails() || {};
+                base.times = base.times || {};
+                base.times.musicNow = Math.floor(audio.currentTime || base.times.musicNow || 0);
+                base.times.musicMax = Math.floor(audio.duration || base.times.musicMax || 0);
+                sendIfChanged(base);
+            };
+
+            audio.addEventListener('timeupdate', () => throttled(updateFromAudio, 800));
+            audio.addEventListener('play', () => setTimeout(updateFromAudio, 100));
+            audio.addEventListener('seeked', () => updateFromAudio());
+            audio.addEventListener('durationchange', () => updateFromAudio());
+
+            audioAttached = true;
+            // Initial push
+            updateFromAudio();
+        } catch (e) {
+            // ignore
+        }
+    };
+
+    // Observe ytmusic-player-bar for structural changes (layout switch between fullscreen/mweb)
+    const observePlayerBar = () => {
+        try {
+            const waitAndObserve = () => {
+                const bar = document.getElementsByTagName('ytmusic-player-bar')[0];
+                if (!bar) return;
+
+                const mo = new MutationObserver((mutations) => {
+                    // On any mutation, try to read mediaSession first, then DOM
+                    const ms = readFromMediaSession();
+                    if (ms && (ms.name || ms.artists)) {
+                        const base = getMusicDetails() || {};
+                        base.name = base.name || ms.name;
+                        base.artists = base.artists || ms.artists;
+                        base.imageUrl = base.imageUrl || ms.imageUrl;
+                        sendIfChanged(base);
+                    } else {
+                        sendIfChanged(getMusicDetails());
+                    }
+                    // Also ensure audio listeners attached
+                    attachAudioListeners();
+                });
+
+                mo.observe(bar, { attributes: true, childList: true, subtree: true });
+
+                // Also attach once at observe start
+                const ms = readFromMediaSession();
+                if (ms) {
+                    const base = getMusicDetails() || {};
+                    base.name = base.name || ms.name;
+                    base.artists = base.artists || ms.artists;
+                    base.imageUrl = base.imageUrl || ms.imageUrl;
+                    sendIfChanged(base);
+                } else {
+                    sendIfChanged(getMusicDetails());
+                }
+
+                attachAudioListeners();
+            };
+
+            // If bar not yet present, observe body for it
+            if (!document.getElementsByTagName('ytmusic-player-bar')[0]) {
+                const bodyObserver = new MutationObserver((mutations, obs) => {
+                    if (document.getElementsByTagName('ytmusic-player-bar')[0]) {
+                        obs.disconnect();
+                        waitAndObserve();
+                    }
+                });
+                bodyObserver.observe(document.body, { childList: true, subtree: true });
+            } else {
+                waitAndObserve();
+            }
+        } catch (e) {
+            // ignore
+        }
+    };
+
+    // Start observers and keep a light interval fallback (only sends on change)
+    observePlayerBar();
+    attachAudioListeners();
+
+    const fallbackInterval = setInterval(() => {
+        try {
+            // Prefer mediaSession if site provides it
+            const ms = readFromMediaSession();
+            if (ms && (ms.name || ms.artists)) {
+                const base = getMusicDetails() || {};
+                base.name = base.name || ms.name;
+                base.artists = base.artists || ms.artists;
+                base.imageUrl = base.imageUrl || ms.imageUrl;
+                sendIfChanged(base);
+            } else {
+                sendIfChanged(getMusicDetails());
+            }
+            attachAudioListeners();
         } catch (err) {
             // Silently fail to keep interval running
         }
-    }, 1000);
-});
+    }, 1500);
+});
