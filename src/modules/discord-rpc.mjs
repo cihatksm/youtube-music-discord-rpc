@@ -54,11 +54,7 @@ class DiscordRPCManager {
     setMusicActivity(data) {
         // Skip if no song name (page not loaded yet)
         if (!data.name) return;
-
-        if (!this.oldMusicData) {
-            this.oldMusicData = data;
-            return this.setActivity({ name: 'Youtube Music', details: 'Youtube Music' });
-        }
+        const normalize = (s) => (s || '').toString().trim().toLowerCase();
 
         const buttons = [
             { label: '🎵 Youtube Music\'te Dinle', url: data.songUrl || 'https://music.youtube.com', pausedSee: false },
@@ -75,14 +71,25 @@ class DiscordRPCManager {
             buttons: buttons.map(btn => ({ label: btn.label, url: btn.url }))
         };
 
-        const isEqualDetails = this.oldMusicData?.name == data.name && this.oldMusicData?.artists == data.artists;
+        // If this is the first music payload, set the actual track immediately
+        if (!this.oldMusicData) {
+            this.log('Initial music payload, setting activity');
+            this.oldMusicData = data;
+            return this.setActivity(object);
+        }
+        const oldName = normalize(this.oldMusicData?.name);
+        const newName = normalize(data.name);
+        const oldArtists = normalize(this.oldMusicData?.artists);
+        const newArtists = normalize(data.artists);
+
+        const isEqualDetails = oldName === newName && oldArtists === newArtists;
 
         if (isEqualDetails) {
-            const isPaused = Number(this.oldMusicData.times.musicNow) == Number(data.times.musicNow);
+            const isPaused = Number(this.oldMusicData.times.musicNow) === Number(data.times.musicNow);
 
             if (isPaused) {
                 this.pauseChecker = this.pauseChecker + 1;
-                if (this.pauseChecker == 2) {
+                if (this.pauseChecker === 2) {
                     this.log('Music Paused');
                     const pauseButtons = buttons.filter(btn => btn.pausedSee).map(btn => ({ label: btn.label, url: btn.url }));
                     return this.setActivity({ name: data.name, details: data.name, state: data.artists, largeImageKey: data.imageUrl, buttons: pauseButtons });
@@ -94,11 +101,11 @@ class DiscordRPCManager {
             this.oldMusicData = data;
             this.pauseChecker = 0;
             return this.setActivity(object);
-        } else {
-            this.log('Music Changed');
-            this.oldMusicData = data;
-            return this.setActivity(object);
         }
+
+        this.log('Music Changed');
+        this.oldMusicData = data;
+        return this.setActivity(object);
     }
 
     log(content) {
