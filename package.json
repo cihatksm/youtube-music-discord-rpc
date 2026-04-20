@@ -26,7 +26,8 @@
   "dependencies": {
     "@xhayper/discord-rpc": "^1.3.3",
     "colors": "^1.4.0",
-    "electron-store": "^11.0.2"
+    "electron-store": "^11.0.2",
+    "youtube-sr": "^4.3.12"
   },
   "devDependencies": {
     "@electron/fuses": "^2.1.1",
