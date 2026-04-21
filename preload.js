@@ -168,31 +168,55 @@ window.addEventListener('DOMContentLoaded', () => {
         // Try to resolve a canonical song URL from the player DOM
         const findSongUrl = () => {
             try {
-                // Search anchors inside player first
-                const anchors = Array.from(musicBar.querySelectorAll('a[href]'));
-                const candidates = anchors.map(a => a.getAttribute('href')).filter(Boolean);
+                // Collect anchors from the player and the whole document (deduplicated)
+                let anchors = [];
+                try {
+                    if (musicBar) anchors.push(...Array.from(musicBar.querySelectorAll('a[href]')));
+                } catch (e) { }
+                try {
+                    anchors.push(...Array.from(document.querySelectorAll('a[href]')));
+                } catch (e) { }
 
-                // scoring for best candidate
-                const scoreHref = (href) => {
-                    const h = (href || '').toString().toLowerCase();
-                    if (!h || h.startsWith('javascript:') || h === '#') return 0;
+                const seen = new Set();
+                const candidates = [];
+                for (const a of anchors) {
+                    try {
+                        const href = a.getAttribute('href');
+                        if (!href) continue;
+                        const raw = href.toString();
+                        if (raw.startsWith('javascript:') || raw === '#') continue;
+                        if (seen.has(raw)) continue;
+                        seen.add(raw);
+                        candidates.push({ href: raw, el: a });
+                    } catch (e) { }
+                }
+
+                const scoreCandidate = (c) => {
+                    const h = (c.href || '').toString().toLowerCase();
                     let score = 0;
-                    if (h.includes('mpre')) score += 8; // youtube-music ids often include MPRE
+                    // Prefer anchors that are part of the player title/channel UI
+                    try {
+                        if (c.el && c.el.classList && (c.el.classList.contains('ytp-title-link') || c.el.classList.contains('ytp-title-channel') || c.el.classList.contains('ytmusic-player-bar__title'))) {
+                            score += 10;
+                        }
+                    } catch (e) { }
+
+                    if (h.includes('mpre')) score += 8;
                     if (h.includes('watch')) score += 7;
-                    if (h.includes('browse')) score += 6;
+                    if (h.includes('v=')) score += 6;
+                    if (h.includes('browse')) score += 5;
                     if (h.includes('/music') || h.includes('music.youtube')) score += 5;
-                    if (h.includes('video') || h.includes('v=')) score += 4;
+                    if (h.includes('video')) score += 4;
                     if (h.includes('playlist')) score += 1;
-                    // deprioritize channel links
                     if (h.includes('channel') || h.includes('user')) score -= 2;
                     return score;
                 };
 
                 let best = null;
-                let bestScore = 0;
+                let bestScore = -Infinity;
                 for (const c of candidates) {
                     try {
-                        const s = scoreHref(c);
+                        const s = scoreCandidate(c);
                         if (s > bestScore) {
                             bestScore = s;
                             best = c;
@@ -200,11 +224,11 @@ window.addEventListener('DOMContentLoaded', () => {
                     } catch (e) { }
                 }
 
-                if (best) {
+                if (best && best.href) {
                     try {
-                        return new URL(best, window.location.origin).href;
+                        return new URL(best.href, window.location.origin).href;
                     } catch (e) {
-                        return best;
+                        return best.href;
                     }
                 }
 
