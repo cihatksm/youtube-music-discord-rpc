@@ -33,6 +33,20 @@ This project is developed under the auspices of [cihatksm.com](https://cihatksm.
 3. Open YouTube Music in your web browser
 4. Open Discord
 
+## Building (signed installers)
+
+To produce signed Windows installers (recommended to avoid SmartScreen warnings), follow `SIGNING.md` and then run the CI-friendly build which will verify signatures:
+
+```bash
+npm run build:ci
+```
+
+If you only want to build locally without signature verification, run:
+
+```bash
+npm run build
+```
+
 ## 🤝 Contributing
 
 If you want to contribute to the project:
