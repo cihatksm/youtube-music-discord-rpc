@@ -65,7 +65,7 @@ class DiscordRPCManager {
             name: data.name,
             details: data.name,
             state: data.artists,
-            largeImageKey: data.imageUrl,
+            largeImageUrl: data.imageUrl,
             startTimestamp: Date.now() - (Number(data.times.musicNow) * 1000),
             endTimestamp: Date.now() + (Number(data.times.musicMax) * 1000) - (Number(data.times.musicNow) * 1000),
             buttons: buttons.map(btn => ({ label: btn.label, url: btn.url }))
@@ -91,8 +91,8 @@ class DiscordRPCManager {
                 this.pauseChecker = this.pauseChecker + 1;
                 if (this.pauseChecker === 2) {
                     this.log('Music Paused');
-                    const pauseButtons = buttons.filter(btn => btn.pausedSee).map(btn => ({ label: btn.label, url: btn.url }));
-                    return this.setActivity({ name: data.name, details: data.name, state: data.artists, largeImageKey: data.imageUrl, buttons: pauseButtons });
+                    const pauseButtons = buttons.map(btn => ({ label: btn.label, url: btn.url }));
+                    return this.setActivity({ name: data.name, details: data.name, state: data.artists, largeImageUrl: data.imageUrl, buttons: pauseButtons });
                 }
                 return;
             }

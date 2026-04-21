@@ -1,7 +1,7 @@
 {
   "name": "com.cihatksm.youtube-music-discord-rpc",
   "longname": "Youtube Music Discord RPC",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "This is a discord rpc for youtube music",
   "main": "server.mjs",
   "scripts": {
