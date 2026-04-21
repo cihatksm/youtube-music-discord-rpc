@@ -2,6 +2,7 @@ import { Menu, Tray, app, dialog, nativeImage } from 'electron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
+import Store from 'electron-store';
 import APP_CONFIG from '../utils/config.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -12,6 +13,7 @@ class TrayManager {
         this.tray = null;
         this.onShowMainWindow = onShowMainWindow;
         this.getMusicManager = getMusicManager;
+        this.store = new Store();
     }
 
     create() {
@@ -87,6 +89,21 @@ class TrayManager {
             if (APP_CONFIG.development.isDev) console.log('Fallback tray icon created');
         }
 
+        const showAdButton = this.store.get('showAdButton', true);
+
+        const refreshPresence = () => {
+            try {
+                const maybe = typeof this.getMusicManager === 'function' ? this.getMusicManager() : this.getMusicManager;
+                const musicManager = maybe;
+                if (musicManager && musicManager.discordRPC && typeof musicManager.getCurrentMusicData === 'function') {
+                    const data = musicManager.getCurrentMusicData();
+                    if (data) musicManager.discordRPC.setMusicActivity(data);
+                }
+            } catch (e) {
+                // ignore
+            }
+        };
+
         const contextMenu = Menu.buildFromTemplate([
             {
                 label: 'Open Main Window',
@@ -104,6 +121,20 @@ class TrayManager {
                         enabled: false
                     }
                 ]
+            },
+            { type: 'separator' },
+            {
+                label: 'Show Ad Button',
+                type: 'checkbox',
+                checked: !!showAdButton,
+                click: (menuItem) => {
+                    try {
+                        this.store.set('showAdButton', !!menuItem.checked);
+                        refreshPresence();
+                    } catch (e) {
+                        console.error('Failed to toggle showAdButton', e);
+                    }
+                }
             },
             { type: 'separator' },
             {
