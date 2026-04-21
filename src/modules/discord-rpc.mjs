@@ -1,5 +1,9 @@
 import { ActivityType } from 'discord-api-types/v10';
 import { Client } from '@xhayper/discord-rpc';
+import Store from 'electron-store';
+import APP_CONFIG from '../utils/config.mjs';
+
+const store = new Store();
 
 class DiscordRPCManager {
     constructor(clientId, isDev = false) {
@@ -56,10 +60,14 @@ class DiscordRPCManager {
         if (!data.name) return;
         const normalize = (s) => (s || '').toString().trim().toLowerCase();
 
+        const showAdButton = store.get('showAdButton', true);
         const buttons = [
-            { label: '🎵 Youtube Music\'te Dinle', url: data.songUrl || 'https://music.youtube.com', pausedSee: false },
-            { label: '💖 cihatksm.com', url: 'https://cihatksm.com', pausedSee: true }
+            { label: '🎵 Youtube Music\'te Dinle', url: data.songUrl || APP_CONFIG.music.url || 'https://music.youtube.com', pausedSee: false }
         ];
+
+        if (showAdButton) {
+            buttons.push({ label: '💖 cihatksm.com', url: 'https://cihatksm.com', pausedSee: true });
+        }
 
         const object = {
             name: data.name,
