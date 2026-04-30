@@ -23,10 +23,22 @@ if (isThereVersionWithSameMajor) {
         return latest;
     }, "0.0.0");
 
-    const [major, minor, patch] = latestVersion.split('.').map(Number);
+    let [major, minor, patch] = latestVersion.split('.').map(Number);
 
-    if (packageJson.version !== `${major}.${minor}.${patch + 1}`) {
-        packageJson.version = `${major}.${minor}.${patch + 1}`;
+    if (patch < 9) {
+        patch += 1;
+    } else if (minor < 9) {
+        patch = 0;
+        minor += 1;
+    } else {
+        patch = 0;
+        minor = 0;
+        major += 1;
+    }
+
+    const nextVersion = `${major}.${minor}.${patch}`;
+    if (packageJson.version !== nextVersion) {
+        packageJson.version = nextVersion;
         fs.writeFileSync("./package.json", JSON.stringify(packageJson, null, 2));
         console.log(`✨ Version updated to ${packageJson.version}`);
     }
