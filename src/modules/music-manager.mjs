@@ -22,16 +22,20 @@ class MusicManager {
         // Attach computed paused state to the data object
         data.isPaused = isPaused;
 
-        // Fetch thumbnail if missing, invalid, or obviously a placeholder
-        const hasValidImage = data.imageUrl && 
-                             !data.imageUrl.includes('data:image') && 
-                             !data.imageUrl.includes('empty') &&
-                             (data.imageUrl.includes('http') || data.imageUrl.includes('https'));
+        const isTrackChange = !this.currentMusicData ||
+            this.currentMusicData.name !== data.name ||
+            this.currentMusicData.artists !== data.artists;
 
-        if (!hasValidImage) {
+        // Fetch thumbnail if missing, invalid, or obviously a placeholder
+        const isValidImage = (url) => url &&
+            !url.includes('data:image') &&
+            !url.includes('empty') &&
+            (url.includes('http') || url.includes('https'));
+
+        if (!isValidImage(data.imageUrl)) {
             const cacheKey = `${data.name}-${data.artists}`;
-            
-            // Try to resolve thumbnail from songUrl first (most accurate)
+
+            // Try to resolve thumbnail from songUrl first (fast, no network)
             let resolvedThumbnail = null;
             if (data.songUrl) {
                 try {
@@ -50,20 +54,28 @@ class MusicManager {
             } else if (this.thumbnailCache.has(cacheKey)) {
                 data.imageUrl = this.thumbnailCache.get(cacheKey);
             } else {
-                try {
-                    // Fallback to youtube-sr search
-                    const query = data.songUrl || `${data.name} ${data.artists} official audio`;
-                    const results = await YouTube.search(query, { limit: 1, type: 'video' });
-                    if (results && results.length > 0) {
-                        const thumbnail = results[0].thumbnail?.url;
-                        if (thumbnail) {
-                            data.imageUrl = thumbnail;
-                            this.thumbnailCache.set(cacheKey, thumbnail);
+                // Thumbnail not yet available — send to Discord immediately without waiting
+                this.currentMusicData = data;
+                if (this.discordRPC) this.discordRPC.setMusicActivity(data);
+                if (this.windowManager) this.windowManager.updateThumbarButtons(!isPaused);
+
+                // Fetch thumbnail in the background, then update
+                YouTube.search(data.songUrl || `${data.name} ${data.artists} official audio`, { limit: 1, type: 'video' })
+                    .then((results) => {
+                        if (results && results.length > 0) {
+                            const thumbnail = results[0].thumbnail?.url;
+                            if (thumbnail) {
+                                data.imageUrl = thumbnail;
+                                this.thumbnailCache.set(cacheKey, thumbnail);
+                                if (this.discordRPC) this.discordRPC.setMusicActivity(data);
+                            }
                         }
-                    }
-                } catch (error) {
-                    console.error('[MusicManager] Failed to fetch thumbnail from youtube-sr:', error);
-                }
+                    })
+                    .catch((error) => {
+                        console.error('[MusicManager] Failed to fetch thumbnail from youtube-sr:', error);
+                    });
+
+                return;
             }
         }
 
@@ -88,4 +100,4 @@ class MusicManager {
 
 export default MusicManager;
 
-
+
