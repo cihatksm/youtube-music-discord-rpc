@@ -90,6 +90,7 @@ class TrayManager {
         }
 
         const showAdButton = this.store.get('showAdButton', true);
+        const showMusicButton = this.store.get('showMusicButton', true);
 
         const refreshPresence = () => {
             try {
@@ -123,6 +124,19 @@ class TrayManager {
                 ]
             },
             { type: 'separator' },
+            {
+                label: 'Show Youtube Music Button',
+                type: 'checkbox',
+                checked: !!showMusicButton,
+                click: (menuItem) => {
+                    try {
+                        this.store.set('showMusicButton', !!menuItem.checked);
+                        refreshPresence();
+                    } catch (e) {
+                        console.error('Failed to toggle showMusicButton', e);
+                    }
+                }
+            },
             {
                 label: 'Show Ad Button',
                 type: 'checkbox',

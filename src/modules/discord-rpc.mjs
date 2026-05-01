@@ -61,12 +61,15 @@ class DiscordRPCManager {
         const normalize = (s) => (s || '').toString().trim().toLowerCase();
 
         const showAdButton = store.get('showAdButton', true);
-        const buttons = [
-            { label: '🎵 Youtube Music\'te Dinle', url: data.songUrl || APP_CONFIG.music.url || 'https://music.youtube.com', pausedSee: false }
-        ];
+        const showMusicButton = store.get('showMusicButton', true);
+        const buttons = [];
+
+        if (showMusicButton) {
+            buttons.push({ label: '🎵 Youtube Music', url: data.songUrl || APP_CONFIG.music.url || 'https://music.youtube.com', pausedSee: false });
+        }
 
         if (showAdButton) {
-            buttons.push({ label: '💖 cihatksm.com', url: 'https://cihatksm.com', pausedSee: true });
+            buttons.push({ label: 'music 💖 cihatksm.com', url: 'https://cihatksm.com', pausedSee: true });
         }
 
         const object = {
