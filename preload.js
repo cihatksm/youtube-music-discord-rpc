@@ -132,17 +132,20 @@ window.addEventListener('DOMContentLoaded', () => {
             return '';
         };
 
+        // Collapse any whitespace/newlines (innerText can add line breaks around "&")
+        const cleanText = (value) => (value || '').replace(/\s+/g, ' ').trim();
+
         // Title / artist fallbacks
         const nameEl = qFirst(['.content-info-wrapper .title', '.middle-controls .title', '.title', 'yt-formatted-string.title', '.content-info-wrapper yt-formatted-string.title']);
-        const name = nameEl?.innerText?.trim() || '';
+        const name = cleanText(nameEl?.textContent || nameEl?.innerText) || '';
 
         let artists = '';
         const artistsEl = qFirst(['.content-info-wrapper .byline', '.byline', '.byline-wrapper .subtitle .byline', '.byline-wrapper', '.content-info-wrapper .subtitle .byline']);
-        artists = artistsEl?.innerText?.trim() || '';
+        artists = cleanText(artistsEl?.textContent || artistsEl?.innerText) || '';
         if (!artists) {
-            artists = musicBar.querySelector('.subtitle')?.innerText?.trim() || '';
+            artists = cleanText(musicBar.querySelector('.subtitle')?.textContent || musicBar.querySelector('.subtitle')?.innerText) || '';
         }
-        if (artists.includes('•')) artists = artists.split('•')[0].trim();
+        if (artists.includes('•')) artists = cleanText(artists.split('•')[0]);
 
         const imageUrl = findImageSrc();
 
