@@ -22,10 +22,6 @@ class MusicManager {
         // Attach computed paused state to the data object
         data.isPaused = isPaused;
 
-        const isTrackChange = !this.currentMusicData ||
-            this.currentMusicData.name !== data.name ||
-            this.currentMusicData.artists !== data.artists;
-
         // Fetch thumbnail if missing, invalid, or obviously a placeholder
         const isValidImage = (url) => url &&
             !url.includes('data:image') &&
