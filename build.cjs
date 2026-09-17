@@ -130,27 +130,12 @@ if (fs.existsSync(outDir)) {
     }
 }
 
-// Signing hint: warn if building for Windows without a configured certificate.
-// Detect common signing environment variables (electron-builder uses CSC_* vars).
-// Only consider a signing configuration present when an actual certificate/file/link/name is provided.
+// Signing info: log if certificate is configured, stay silent otherwise.
 const hasCertFileOrLink = !!process.env.CSC_LINK || !!process.env.CERTIFICATE_FILE || !!process.env.CERT_P12 || !!process.env.WINDOWS_CERT_PATH;
 const hasCertName = !!process.env.CSC_NAME;
-const hasCertPasswordOnly = !!process.env.CSC_KEY_PASSWORD || !!process.env.CERTIFICATE_PASSWORD || !!process.env.CERT_PASSWORD;
 const signingEnvPresent = hasCertFileOrLink || hasCertName;
 
-if (process.platform === 'win32') {
-    if (!signingEnvPresent && hasCertPasswordOnly) {
-        console.warn('\n\x1b[33mWARNING:\x1b[0m Certificate password present but no certificate file/link/name found.');
-        console.warn('A certificate file or link (CSC_LINK/CERTIFICATE_FILE/CERT_P12) or a certificate name (CSC_NAME) is required to sign Windows artifacts.');
-        console.warn('Provide the certificate and password as described in SIGNING.md.\n');
-    } else if (!signingEnvPresent) {
-        console.warn('\n\x1b[33mWARNING:\x1b[0m No code signing certificate configured for Windows builds.');
-        console.warn('Unsigned installers may trigger Windows SmartScreen / "Unknown publisher" warnings.');
-        console.warn('To avoid warnings, obtain a code signing certificate (EV recommended) and set environment variables as described in SIGNING.md.\n');
-    } else {
-        console.log('Code signing configuration detected; electron-builder will attempt to sign the Windows artifacts.');
-    }
-} else if (signingEnvPresent) {
+if (signingEnvPresent) {
     console.log('Code signing configuration detected; electron-builder will attempt to sign artifacts.');
 }
 

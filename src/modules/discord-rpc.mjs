@@ -14,6 +14,11 @@ class DiscordRPCManager {
         this.pauseChecker = 0;
         this.retryTimer = null;
         this.isConnected = false;
+        this.anchorStartTimestamp = null;
+        this.anchorEndTimestamp = null;
+        this._rpcCallCount = 0;
+        this._rpcErrorCount = 0;
+        this._rpcLogTimer = null;
     }
 
     connect() {
@@ -47,12 +52,26 @@ class DiscordRPCManager {
 
     setActivity(data) {
         if (!this.client?.user) return;
+        this._rpcCallCount++;
 
         this.client.user.setActivity({
             ...data,
             type: ActivityType.Listening,
             instance: false,
-        }).catch((err) => this.log(`setActivity error: ${err.message}`));
+        }).catch((err) => {
+            this._rpcErrorCount++;
+            this.log(`setActivity REJECTED #${this._rpcErrorCount}: [${err.code}] ${err.message}`);
+        });
+
+        if (!this._rpcLogTimer) {
+            this._rpcLogTimer = setInterval(() => {
+                if (this._rpcCallCount > 0 || this._rpcErrorCount > 0) {
+                    this.log(`[RPC Stats/60s] calls: ${this._rpcCallCount}, rejected: ${this._rpcErrorCount}`);
+                    this._rpcCallCount = 0;
+                    this._rpcErrorCount = 0;
+                }
+            }, 60000);
+        }
     }
 
     setMusicActivity(data) {
@@ -72,26 +91,40 @@ class DiscordRPCManager {
             buttons.push({ label: 'music 💖 cihatksm.com', url: 'https://cihatksm.com', pausedSee: true });
         }
 
-        const object = {
-            name: data.name,
-            details: data.name,
-            state: data.artists,
-            largeImageKey: data.imageUrl,
-            startTimestamp: Date.now() - (Number(data.times.musicNow) * 1000),
-            endTimestamp: Date.now() + (Number(data.times.musicMax) * 1000) - (Number(data.times.musicNow) * 1000),
-            buttons: buttons.map(btn => ({ label: btn.label, url: btn.url }))
-        };
-
-        // If this is the first music payload, set the actual track immediately
-        if (!this.oldMusicData) {
-            this.log('Initial music payload, setting activity');
-            this.oldMusicData = data;
-            return this.setActivity(object);
-        }
         const oldName = normalize(this.oldMusicData?.name);
         const newName = normalize(data.name);
         const oldArtists = normalize(this.oldMusicData?.artists);
         const newArtists = normalize(data.artists);
+        const isInitial = !this.oldMusicData;
+        const trackChanged = isInitial || oldName !== newName || oldArtists !== newArtists;
+        const maxChanged = !trackChanged && this.oldMusicData && this.anchorStartTimestamp && Number(this.oldMusicData.times.musicMax) !== Number(data.times.musicMax);
+
+        if (trackChanged) {
+            this.anchorStartTimestamp = Date.now() - (Number(data.times.musicNow) * 1000);
+            this.anchorEndTimestamp = this.anchorStartTimestamp + (Number(data.times.musicMax) * 1000);
+            this.pauseChecker = 0;
+            this.log(`Anchor reset (${isInitial ? 'initial' : 'track changed'}): start=${this.anchorStartTimestamp}, duration=${data.times.musicMax}s`);
+        } else if (maxChanged) {
+            this.anchorEndTimestamp = this.anchorStartTimestamp + (Number(data.times.musicMax) * 1000);
+            this.log(`Anchor end updated (duration changed): ${data.times.musicMax}s`);
+        }
+
+        const buildObject = () => ({
+            name: data.name,
+            details: data.name,
+            state: data.artists,
+            largeImageKey: data.imageUrl,
+            startTimestamp: this.anchorStartTimestamp,
+            endTimestamp: this.anchorEndTimestamp,
+            buttons: buttons.map(btn => ({ label: btn.label, url: btn.url }))
+        });
+
+        // If this is the first music payload, set the actual track immediately
+        if (isInitial) {
+            this.log('Initial music payload, setting activity');
+            this.oldMusicData = data;
+            return this.setActivity(buildObject());
+        }
 
         const isEqualDetails = oldName === newName && oldArtists === newArtists;
 
@@ -102,21 +135,30 @@ class DiscordRPCManager {
                 this.pauseChecker = this.pauseChecker + 1;
                 if (this.pauseChecker === 2) {
                     this.log('Music Paused');
+                    this.anchorStartTimestamp = null;
+                    this.anchorEndTimestamp = null;
                     const pauseButtons = buttons.filter(btn => btn.pausedSee).map(btn => ({ label: btn.label, url: btn.url }));
                     return this.setActivity({ name: data.name, details: data.name, state: data.artists, largeImageKey: data.imageUrl, buttons: pauseButtons });
                 }
                 return;
             }
 
+            if (!this.anchorStartTimestamp) {
+                this.anchorStartTimestamp = Date.now() - (Number(data.times.musicNow) * 1000);
+                this.anchorEndTimestamp = this.anchorStartTimestamp + (Number(data.times.musicMax) * 1000);
+                this.log(`Anchor computed (resume): start=${this.anchorStartTimestamp}, duration=${data.times.musicMax}s`);
+            }
+
             this.log('Music Playing');
             this.oldMusicData = data;
             this.pauseChecker = 0;
-            return this.setActivity(object);
+            return this.setActivity(buildObject());
         }
 
         this.log('Music Changed');
         this.oldMusicData = data;
-        return this.setActivity(object);
+        this.pauseChecker = 0;
+        return this.setActivity(buildObject());
     }
 
     log(content) {
@@ -124,6 +166,10 @@ class DiscordRPCManager {
     }
 
     disconnect() {
+        if (this._rpcLogTimer) {
+            clearInterval(this._rpcLogTimer);
+            this._rpcLogTimer = null;
+        }
         if (this.retryTimer) {
             clearTimeout(this.retryTimer);
             this.retryTimer = null;
