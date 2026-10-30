@@ -10,12 +10,17 @@ class MusicManager {
     }
 
     async updateMusicData(data) {
-        // Determine paused state by comparing with previous music time
-        let isPaused = false;
-        if (this.currentMusicData) {
-            const sameTrack = this.currentMusicData.name === data.name && this.currentMusicData.artists === data.artists;
-            if (sameTrack && Number(this.currentMusicData.times.musicNow) === Number(data.times.musicNow)) {
-                isPaused = true;
+        // Determine paused state. Prefer explicit value from data (e.g. SMTC), else infer.
+        let isPaused;
+        if (data && typeof data.isPaused === 'boolean') {
+            isPaused = data.isPaused;
+        } else {
+            isPaused = false;
+            if (this.currentMusicData) {
+                const sameTrack = this.currentMusicData.name === data.name && this.currentMusicData.artists === data.artists;
+                if (sameTrack && Number(this.currentMusicData.times.musicNow) === Number(data.times.musicNow)) {
+                    isPaused = true;
+                }
             }
         }
 
