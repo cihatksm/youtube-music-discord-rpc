@@ -67,6 +67,11 @@ const options = {
             from: "assets/",
             to: "assets/",
             filter: ["**/*.ico", "**/*.png"]
+        },
+        {
+            from: "tools/",
+            to: "tools/",
+            filter: ["**/*"]
         }
     ],
     win: {
