@@ -261,7 +261,7 @@ window.addEventListener('DOMContentLoaded', () => {
             }
         };
 
-        // Windows SMTC / MediaSession Integration and robust play-state detection (desktop + mweb)
+        // MediaSession integration and robust play-state detection (desktop + mweb)
         if ('mediaSession' in navigator && name) {
             navigator.mediaSession.metadata = new MediaMetadata({
                 title: name,

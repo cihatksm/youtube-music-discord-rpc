@@ -4,5 +4,3 @@ package-lock.json
 
 # Compiled CSS
 src/ui/templates/widget.compiled.css
-# SMTC helper binary
-tools/smtc-helper.exe
