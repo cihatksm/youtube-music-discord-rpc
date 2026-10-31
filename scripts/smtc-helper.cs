@@ -7,6 +7,9 @@ class Program {
         return s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "\\r").Replace("\t", "\\t");
     }
     static void Main() {
+        // Force UTF-8 output so Turkish (and other non-ASCII) characters survive
+        // when the output is redirected and read by Node.js.
+        try { Console.OutputEncoding = new System.Text.UTF8Encoding(false); } catch { }
         try {
             var op = GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
             while (op.Status == Windows.Foundation.AsyncStatus.Started) {
@@ -42,7 +45,7 @@ class Program {
                 } catch { }
             }
             Console.WriteLine("]");
-        } catch (Exception e) {
+        } catch (Exception) {
             Console.WriteLine("[]");
         }
     }
