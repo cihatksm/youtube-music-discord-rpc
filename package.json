@@ -1,16 +1,14 @@
 {
   "name": "com.cihatksm.youtube-music-discord-rpc",
   "longname": "Youtube Music Discord RPC",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "description": "This is a discord rpc for youtube music",
   "main": "server.mjs",
   "scripts": {
     "start": "electron .",
     "dev": "nodemon --exec \"npm run start\"",
     "build": "node build.cjs",
-    "build:helper": "node scripts/build-helper.cjs",
-    "build:all": "npm run build:helper && npm run build",
-    "build:ci": "npm run build:helper && npm run build && npm run verify-signature",
+    "build:ci": "npm run build && npm run verify-signature",
     "verify-signature": "node ./scripts/check-signature.mjs",
     "tailwind": "npx @tailwindcss/cli -i ./src/ui/templates/tailwind.css -o ./src/ui/templates/style.css --watch",
     "update": "update-modules --interactive"
