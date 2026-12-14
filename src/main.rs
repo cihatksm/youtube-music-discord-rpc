@@ -16,7 +16,7 @@ use discord::{
 };
 use global_hotkey::hotkey::{Code, HotKey, Modifiers};
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager};
-use models::{Config, MusicData, WindowBounds};
+use models::{Config, MusicData, WidgetPosition, WindowBounds};
 use muda::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use music::MusicState;
 use std::path::PathBuf;
@@ -26,13 +26,15 @@ use std::thread;
 use tao::dpi::{PhysicalPosition, PhysicalSize};
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy};
-use tao::window::{Window, WindowBuilder};
+use tao::window::{Window, WindowBuilder, WindowId};
 use tray_icon::menu::MenuId;
 use tray_icon::{MouseButton, MouseButtonState, TrayIcon, TrayIconEvent};
 use wry::{Rect, WebView};
 
 const MUSIC_URL: &str = "https://music.youtube.com";
 const TITLEBAR_HEIGHT: f64 = 44.0;
+const WIDGET_WIDTH: f64 = 360.0;
+const WIDGET_HEIGHT: f64 = 74.0;
 
 #[derive(Debug, Clone, serde::Deserialize)]
 pub struct SettingsMessage {
@@ -47,6 +49,10 @@ pub struct SettingsMessage {
     show_music_button: Option<bool>,
     #[serde(rename = "showAdButton", default)]
     show_ad_button: Option<bool>,
+    #[serde(rename = "widgetVisible", default)]
+    widget_visible: Option<bool>,
+    #[serde(rename = "widgetAlwaysOnTop", default)]
+    widget_always_on_top: Option<bool>,
 }
 
 pub enum UserEvent {
@@ -60,6 +66,7 @@ pub enum UserEvent {
     HotKey,
     ThumbarClick(u32),
     Titlebar(String),
+    Widget(String),
     Settings(SettingsMessage),
     UpdateChecked(Option<updates::UpdateInfo>),
 }
@@ -80,6 +87,10 @@ struct AppState {
     webview: WebView,
     titlebar: WebView,
     settings: WebView,
+    widget_window: Window,
+    widget: WebView,
+    widget_window_id: WindowId,
+    widget_visible: bool,
     config: SharedConfig,
     discord_tx: Sender<DiscordCommand>,
     music: MusicState,
@@ -251,10 +262,20 @@ fn config_language(config: &Config) -> &'static str {
 fn settings_payload(config: &Config) -> serde_json::Value {
     serde_json::json!({
         "language": config_language(config),
-        "closeAction": if config.close_action == "exit" { "exit" } else { "tray" },
-        "minimizeAction": if config.minimize_action == "tray" { "tray" } else { "minimize" },
+        "closeAction": match config.close_action.as_str() {
+            "exit" => "exit",
+            "widget" => "widget",
+            _ => "tray",
+        },
+        "minimizeAction": match config.minimize_action.as_str() {
+            "tray" => "tray",
+            "widget" => "widget",
+            _ => "minimize",
+        },
         "showMusicButton": config.show_music_button,
         "showAdButton": config.show_ad_button,
+        "widgetVisible": config.widget_visible,
+        "widgetAlwaysOnTop": config.widget_always_on_top,
     })
 }
 
@@ -274,6 +295,13 @@ fn sync_titlebar_language(state: &AppState) {
     let _ = state.titlebar.evaluate_script(&script);
 }
 
+fn sync_widget_language(state: &AppState) {
+    let cfg = current_config(&state.config);
+    let lang = config_language(&cfg);
+    let script = format!("window.setLanguage && window.setLanguage(\"{lang}\");");
+    let _ = state.widget.evaluate_script(&script);
+}
+
 fn apply_language(state: &mut AppState, lang: &str) {
     let lang = i18n::normalize_lang(lang);
     if let Some(tray) = &state.tray {
@@ -281,7 +309,85 @@ fn apply_language(state: &mut AppState, lang: &str) {
     }
     let script = format!("window.setLanguage && window.setLanguage(\"{lang}\");");
     let _ = state.titlebar.evaluate_script(&script);
+    let widget_script = format!("window.setLanguage && window.setLanguage(\"{lang}\");");
+    let _ = state.widget.evaluate_script(&widget_script);
     sync_settings_page(state);
+}
+
+fn set_widget_visible(state: &mut AppState, visible: bool) {
+    let cfg = current_config(&state.config);
+    state.widget_visible = visible;
+    if visible {
+        state
+            .widget_window
+            .set_always_on_top(cfg.widget_always_on_top);
+        if let Some(data) = state.music.current.clone() {
+            update_widget_now_playing(&state.widget, &data);
+        }
+        let lang = config_language(&cfg);
+        let script = format!("window.setLanguage && window.setLanguage(\"{lang}\");");
+        let _ = state.widget.evaluate_script(&script);
+        state.widget_window.set_visible(true);
+    } else {
+        state.widget_window.set_visible(false);
+    }
+
+    let snapshot = {
+        let mut cfg = state.config.lock().unwrap_or_else(|e| e.into_inner());
+        cfg.widget_visible = visible;
+        cfg.clone()
+    };
+    save_config(&snapshot);
+    sync_settings_page(state);
+    let script = format!("window.setWidgetActive && window.setWidgetActive({visible});");
+    let _ = state.titlebar.evaluate_script(&script);
+}
+
+fn save_widget_position(state: &AppState) {
+    let Ok(position) = state.widget_window.outer_position() else {
+        return;
+    };
+    let snapshot = {
+        let mut cfg = state.config.lock().unwrap_or_else(|e| e.into_inner());
+        cfg.widget_position = Some(WidgetPosition {
+            x: position.x as f64,
+            y: position.y as f64,
+        });
+        cfg.clone()
+    };
+    save_config(&snapshot);
+}
+
+fn update_widget_bounds(state: &AppState) {
+    let size = state.widget_window.inner_size();
+    let rect = Rect {
+        position: wry::dpi::PhysicalPosition::new(0, 0).into(),
+        size: wry::dpi::PhysicalSize::new(size.width.max(1), size.height.max(1)).into(),
+    };
+    let _ = state.widget.set_bounds(rect);
+}
+
+fn handle_widget_action(state: &mut AppState, action: &str) {
+    match action {
+        "ui_ready" => {
+            if let Some(data) = state.music.current.clone() {
+                update_widget_now_playing(&state.widget, &data);
+            }
+            sync_widget_language(state);
+        }
+        "drag" => {
+            let _ = state.widget_window.drag_window();
+        }
+        "close" => set_widget_visible(state, false),
+        "open_main" => {
+            set_widget_visible(state, false);
+            show_main_window(state);
+        }
+        "prev" => evaluate_music_control(&state.webview, "previous"),
+        "play_pause" => evaluate_music_control(&state.webview, "play-pause"),
+        "next" => evaluate_music_control(&state.webview, "next"),
+        _ => {}
+    }
 }
 
 fn open_settings(state: &mut AppState) {
@@ -315,17 +421,17 @@ fn apply_settings_message(state: &mut AppState, message: &SettingsMessage) {
         cfg.language = i18n::normalize_lang(lang).to_string();
     }
     if let Some(close) = &message.close_action {
-        cfg.close_action = if close == "exit" {
-            "exit".to_string()
-        } else {
-            "tray".to_string()
+        cfg.close_action = match close.as_str() {
+            "exit" => "exit".to_string(),
+            "widget" => "widget".to_string(),
+            _ => "tray".to_string(),
         };
     }
     if let Some(minimize) = &message.minimize_action {
-        cfg.minimize_action = if minimize == "tray" {
-            "tray".to_string()
-        } else {
-            "minimize".to_string()
+        cfg.minimize_action = match minimize.as_str() {
+            "tray" => "tray".to_string(),
+            "widget" => "widget".to_string(),
+            _ => "minimize".to_string(),
         };
     }
     if let Some(value) = message.show_music_button {
@@ -334,10 +440,18 @@ fn apply_settings_message(state: &mut AppState, message: &SettingsMessage) {
     if let Some(value) = message.show_ad_button {
         cfg.show_ad_button = value;
     }
+    if let Some(value) = message.widget_visible {
+        cfg.widget_visible = value;
+    }
+    if let Some(value) = message.widget_always_on_top {
+        cfg.widget_always_on_top = value;
+    }
 
     let buttons_changed =
         cfg.show_music_button != old.show_music_button || cfg.show_ad_button != old.show_ad_button;
     let language_changed = cfg.language != old.language;
+    let widget_top_changed = cfg.widget_always_on_top != old.widget_always_on_top;
+    let widget_visibility_changed = cfg.widget_visible != old.widget_visible;
 
     save_config(&cfg);
     {
@@ -349,11 +463,19 @@ fn apply_settings_message(state: &mut AppState, message: &SettingsMessage) {
         tray.show_music_item.set_checked(cfg.show_music_button);
         tray.show_ad_item.set_checked(cfg.show_ad_button);
     }
+    if widget_top_changed {
+        state
+            .widget_window
+            .set_always_on_top(cfg.widget_always_on_top);
+    }
     if language_changed {
         apply_language(state, &cfg.language);
     }
     if buttons_changed {
         let _ = state.discord_tx.send(DiscordCommand::Refresh);
+    }
+    if widget_visibility_changed {
+        set_widget_visible(state, cfg.widget_visible);
     }
 }
 
@@ -423,21 +545,31 @@ fn handle_close_action(state: &mut AppState, control_flow: &mut ControlFlow) {
         return;
     }
     let cfg = current_config(&state.config);
-    if cfg.close_action == "exit" {
-        handle_exit_request(state, control_flow);
-    } else if state.tray.is_some() {
-        state.window.set_visible(false);
-    } else {
-        handle_exit_request(state, control_flow);
+    match cfg.close_action.as_str() {
+        "exit" => handle_exit_request(state, control_flow),
+        "widget" => {
+            state.window.set_visible(false);
+            set_widget_visible(state, true);
+        }
+        _ => {
+            if state.tray.is_some() {
+                state.window.set_visible(false);
+            } else {
+                handle_exit_request(state, control_flow);
+            }
+        }
     }
 }
 
 fn handle_minimize_action(state: &mut AppState) {
     let cfg = current_config(&state.config);
-    if cfg.minimize_action == "tray" && state.tray.is_some() {
-        state.window.set_visible(false);
-    } else {
-        state.window.set_minimized(true);
+    match cfg.minimize_action.as_str() {
+        "tray" if state.tray.is_some() => state.window.set_visible(false),
+        "widget" => {
+            state.window.set_visible(false);
+            set_widget_visible(state, true);
+        }
+        _ => state.window.set_minimized(true),
     }
 }
 
@@ -478,7 +610,7 @@ fn update_titlebar_maximized(state: &mut AppState) {
     }
 }
 
-fn update_titlebar_now_playing(titlebar: &WebView, data: &MusicData) {
+fn now_playing_json(data: &MusicData) -> Option<String> {
     let payload = serde_json::json!({
         "name": data.name,
         "artists": data.artists,
@@ -487,9 +619,20 @@ fn update_titlebar_now_playing(titlebar: &WebView, data: &MusicData) {
         "musicNow": data.times.music_now,
         "musicMax": data.times.music_max,
     });
-    if let Ok(json) = serde_json::to_string(&payload) {
+    serde_json::to_string(&payload).ok()
+}
+
+fn update_titlebar_now_playing(titlebar: &WebView, data: &MusicData) {
+    if let Some(json) = now_playing_json(data) {
         let script = format!("window.updateNowPlaying && window.updateNowPlaying({json});");
         let _ = titlebar.evaluate_script(&script);
+    }
+}
+
+fn update_widget_now_playing(widget: &WebView, data: &MusicData) {
+    if let Some(json) = now_playing_json(data) {
+        let script = format!("window.updateNowPlaying && window.updateNowPlaying({json});");
+        let _ = widget.evaluate_script(&script);
     }
 }
 
@@ -544,6 +687,7 @@ fn handle_music(state: &mut AppState, data: MusicData, proxy: &EventLoopProxy<Us
     }
 
     update_titlebar_now_playing(&state.titlebar, &outcome.data);
+    update_widget_now_playing(&state.widget, &outcome.data);
     let _ = state
         .discord_tx
         .send(DiscordCommand::SetMusic(outcome.data));
@@ -577,11 +721,18 @@ fn handle_titlebar_action(state: &mut AppState, action: &str, control_flow: &mut
                 open_settings(state);
             }
         }
+        "widget_toggle" => {
+            let visible = state.widget_visible;
+            set_widget_visible(state, !visible);
+        }
         "ui_ready" => {
             if let Some(data) = state.music.current.clone() {
                 update_titlebar_now_playing(&state.titlebar, &data);
             }
             sync_titlebar_language(state);
+            let active = state.widget_visible;
+            let script = format!("window.setWidgetActive && window.setWidgetActive({active});");
+            let _ = state.titlebar.evaluate_script(&script);
         }
         "prev" => evaluate_music_control(&state.webview, "previous"),
         "play_pause" => evaluate_music_control(&state.webview, "play-pause"),
@@ -661,14 +812,35 @@ fn main() {
         }
     }
 
-    let monitor_size = event_loop
-        .primary_monitor()
+    let primary_monitor = event_loop.primary_monitor();
+    let monitor_pos = primary_monitor
+        .as_ref()
+        .map(|monitor| monitor.position())
+        .unwrap_or(PhysicalPosition::new(0, 0));
+    let monitor_size = primary_monitor
+        .as_ref()
         .map(|monitor| monitor.size())
         .unwrap_or(PhysicalSize::new(1920, 1080));
-    let bounds = {
-        let cfg = current_config(&config);
-        resolve_bounds(&cfg, monitor_size.width as f64, monitor_size.height as f64)
-    };
+    let monitor_scale = primary_monitor
+        .as_ref()
+        .map(|monitor| monitor.scale_factor())
+        .unwrap_or(1.0);
+    let startup_cfg = current_config(&config);
+    let bounds = resolve_bounds(
+        &startup_cfg,
+        monitor_size.width as f64,
+        monitor_size.height as f64,
+    );
+    let widget_visible_initial = startup_cfg.widget_visible;
+    let widget_always_on_top = startup_cfg.widget_always_on_top;
+    let widget_position = startup_cfg.widget_position.clone().unwrap_or_else(|| {
+        let width = (WIDGET_WIDTH * monitor_scale).round() as i32;
+        let height = (WIDGET_HEIGHT * monitor_scale).round() as i32;
+        WidgetPosition {
+            x: (monitor_pos.x + monitor_size.width as i32 - width - 24) as f64,
+            y: (monitor_pos.y + monitor_size.height as i32 - height - 72) as f64,
+        }
+    });
 
     let mut window_builder = WindowBuilder::new()
         .with_title("YouTube Music")
@@ -759,6 +931,56 @@ fn main() {
         })
         .build_as_child(&window)
         .expect("failed to create titlebar webview");
+
+    let mut widget_builder = WindowBuilder::new()
+        .with_title("YouTube Music Widget")
+        .with_decorations(false)
+        .with_resizable(false)
+        .with_always_on_top(widget_always_on_top)
+        .with_inner_size(tao::dpi::LogicalSize::new(WIDGET_WIDTH, WIDGET_HEIGHT))
+        .with_position(PhysicalPosition::new(
+            widget_position.x as i32,
+            widget_position.y as i32,
+        ))
+        .with_visible(widget_visible_initial)
+        .with_window_icon(load_window_icon());
+
+    #[cfg(windows)]
+    {
+        use tao::platform::windows::WindowBuilderExtWindows;
+        widget_builder = widget_builder
+            .with_skip_taskbar(true)
+            .with_undecorated_shadow(true);
+    }
+
+    let widget_window = widget_builder
+        .build(&event_loop)
+        .expect("failed to create widget window");
+
+    let widget_proxy = event_loop.create_proxy();
+    let widget_html = include_str!("widget.html").replace(
+        "{{LOGO_DATA_URI}}",
+        &format!("data:image/png;base64,{logo_base64}"),
+    );
+    let widget_size = widget_window.inner_size();
+    let widget_rect = Rect {
+        position: wry::dpi::PhysicalPosition::new(0, 0).into(),
+        size: wry::dpi::PhysicalSize::new(widget_size.width.max(1), widget_size.height.max(1))
+            .into(),
+    };
+    let widget = wry::WebViewBuilder::new()
+        .with_bounds(widget_rect)
+        .with_html(widget_html)
+        .with_ipc_handler(move |request| {
+            if let Ok(value) = serde_json::from_str::<serde_json::Value>(request.body()) {
+                if let Some(action) = value.get("action").and_then(|v| v.as_str()) {
+                    let _ = widget_proxy.send_event(UserEvent::Widget(action.to_string()));
+                }
+            }
+        })
+        .build_as_child(&widget_window)
+        .expect("failed to create widget webview");
+
     let _ = webview.focus();
 
     let tray = create_tray(&config);
@@ -779,11 +1001,17 @@ fn main() {
         });
     }
 
+    let widget_window_id = widget_window.id();
+
     let mut state = AppState {
         window,
         webview,
         titlebar,
         settings,
+        widget_window,
+        widget,
+        widget_window_id,
+        widget_visible: widget_visible_initial,
         config,
         discord_tx,
         music: MusicState::new(),
@@ -801,23 +1029,38 @@ fn main() {
         *control_flow = ControlFlow::Wait;
 
         match event {
-            Event::WindowEvent { event, .. } => match event {
-                WindowEvent::CloseRequested => {
-                    handle_close_action(&mut state, control_flow);
+            Event::WindowEvent {
+                window_id, event, ..
+            } => {
+                if window_id == state.widget_window_id {
+                    match event {
+                        WindowEvent::CloseRequested => set_widget_visible(&mut state, false),
+                        WindowEvent::Moved(_) => save_widget_position(&state),
+                        WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
+                            update_widget_bounds(&state);
+                        }
+                        _ => {}
+                    }
+                } else {
+                    match event {
+                        WindowEvent::CloseRequested => {
+                            handle_close_action(&mut state, control_flow);
+                        }
+                        WindowEvent::Moved(_) => {
+                            save_window_bounds(&state);
+                        }
+                        WindowEvent::Resized(_) => {
+                            save_window_bounds(&state);
+                            update_webview_bounds(&state);
+                            update_titlebar_maximized(&mut state);
+                        }
+                        WindowEvent::ScaleFactorChanged { .. } => {
+                            update_webview_bounds(&state);
+                        }
+                        _ => {}
+                    }
                 }
-                WindowEvent::Moved(_) => {
-                    save_window_bounds(&state);
-                }
-                WindowEvent::Resized(_) => {
-                    save_window_bounds(&state);
-                    update_webview_bounds(&state);
-                    update_titlebar_maximized(&mut state);
-                }
-                WindowEvent::ScaleFactorChanged { .. } => {
-                    update_webview_bounds(&state);
-                }
-                _ => {}
-            },
+            }
             Event::UserEvent(user_event) => match user_event {
                 UserEvent::Music(data) => {
                     handle_music(&mut state, data, &proxy);
@@ -828,6 +1071,7 @@ fn main() {
                 } => {
                     if let Some(updated) = state.music.apply_thumbnail(&cache_key, image_url) {
                         update_titlebar_now_playing(&state.titlebar, &updated);
+                        update_widget_now_playing(&state.widget, &updated);
                         let _ = state.discord_tx.send(DiscordCommand::SetMusic(updated));
                     }
                 }
@@ -878,6 +1122,9 @@ fn main() {
                 }
                 UserEvent::Titlebar(action) => {
                     handle_titlebar_action(&mut state, &action, control_flow);
+                }
+                UserEvent::Widget(action) => {
+                    handle_widget_action(&mut state, &action);
                 }
                 UserEvent::Settings(message) => {
                     handle_settings_message(&mut state, message);

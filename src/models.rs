@@ -96,7 +96,7 @@ impl MusicData {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct WindowBounds {
     pub width: f64,
     pub height: f64,
@@ -104,6 +104,12 @@ pub struct WindowBounds {
     pub x: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub y: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct WidgetPosition {
+    pub x: f64,
+    pub y: f64,
 }
 
 fn default_language() -> String {
@@ -116,6 +122,10 @@ fn default_close_action() -> String {
 
 fn default_minimize_action() -> String {
     "minimize".to_string()
+}
+
+fn default_true() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -133,6 +143,12 @@ pub struct Config {
     pub close_action: String,
     #[serde(rename = "minimizeAction", default = "default_minimize_action")]
     pub minimize_action: String,
+    #[serde(rename = "widgetVisible", default)]
+    pub widget_visible: bool,
+    #[serde(rename = "widgetAlwaysOnTop", default = "default_true")]
+    pub widget_always_on_top: bool,
+    #[serde(rename = "widgetPosition", default)]
+    pub widget_position: Option<WidgetPosition>,
 }
 
 impl Default for Config {
@@ -144,6 +160,9 @@ impl Default for Config {
             language: default_language(),
             close_action: default_close_action(),
             minimize_action: default_minimize_action(),
+            widget_visible: false,
+            widget_always_on_top: true,
+            widget_position: None,
         }
     }
 }
@@ -161,19 +180,28 @@ mod tests {
         assert_eq!(cfg.language, "en");
         assert_eq!(cfg.close_action, "tray");
         assert_eq!(cfg.minimize_action, "minimize");
+        assert!(!cfg.widget_visible);
+        assert!(cfg.widget_always_on_top);
+        assert!(cfg.widget_position.is_none());
     }
 
     #[test]
     fn config_serializes_settings_fields() {
         let cfg = Config {
             language: "tr".to_string(),
-            close_action: "exit".to_string(),
-            minimize_action: "tray".to_string(),
+            close_action: "widget".to_string(),
+            minimize_action: "widget".to_string(),
+            widget_visible: true,
+            widget_always_on_top: false,
+            widget_position: Some(WidgetPosition { x: 10.0, y: 20.0 }),
             ..Config::default()
         };
         let value = serde_json::to_value(&cfg).unwrap();
         assert_eq!(value["language"], "tr");
-        assert_eq!(value["closeAction"], "exit");
-        assert_eq!(value["minimizeAction"], "tray");
+        assert_eq!(value["closeAction"], "widget");
+        assert_eq!(value["minimizeAction"], "widget");
+        assert_eq!(value["widgetVisible"], true);
+        assert_eq!(value["widgetAlwaysOnTop"], false);
+        assert_eq!(value["widgetPosition"]["x"], 10.0);
     }
 }
