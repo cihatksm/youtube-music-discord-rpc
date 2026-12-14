@@ -2,7 +2,6 @@ use crate::config::SharedConfig;
 use crate::models::MusicData;
 use serde_json::{Value, json};
 use std::io::{Read, Write};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
@@ -95,7 +94,7 @@ fn read_frame(stream: &mut transport::Stream) -> std::io::Result<(u32, Vec<u8>)>
 
 struct DiscordIpc {
     writer: std::sync::Mutex<transport::Stream>,
-    connected: Arc<AtomicBool>,
+    connected: AtomicBool,
     nonce: AtomicU64,
 }
 
@@ -133,26 +132,9 @@ impl DiscordIpc {
                         continue;
                     }
 
-                    let Ok(mut reader) = stream.try_clone() else {
-                        continue;
-                    };
-                    let connected = Arc::new(AtomicBool::new(true));
-                    let conn_flag = connected.clone();
-                    thread::spawn(move || {
-                        loop {
-                            match read_frame(&mut reader) {
-                                Ok((_opcode, _body)) => {}
-                                Err(_) => {
-                                    conn_flag.store(false, Ordering::SeqCst);
-                                    break;
-                                }
-                            }
-                        }
-                    });
-
                     return Ok(Self {
                         writer: std::sync::Mutex::new(stream),
-                        connected,
+                        connected: AtomicBool::new(true),
                         nonce: AtomicU64::new(1),
                     });
                 }
@@ -166,6 +148,10 @@ impl DiscordIpc {
 
     fn is_connected(&self) -> bool {
         self.connected.load(Ordering::SeqCst)
+    }
+
+    fn mark_disconnected(&self) {
+        self.connected.store(false, Ordering::SeqCst);
     }
 
     fn send_command(&self, activity: Option<Value>) -> Result<(), String> {
@@ -192,7 +178,7 @@ impl DiscordIpc {
         match write_frame(&mut writer, 1, payload.as_bytes()) {
             Ok(()) => Ok(()),
             Err(err) => {
-                self.connected.store(false, Ordering::SeqCst);
+                self.mark_disconnected();
                 Err(err.to_string())
             }
         }
@@ -351,7 +337,7 @@ impl PresenceState {
             && self.anchor_start.is_some()
             && (self.old.as_ref().map(|d| d.times.music_max).unwrap_or(0.0) - data.times.music_max)
                 .abs()
-                > f64::EPSILON;
+                > 1.5;
 
         if track_changed {
             let (start, end) = Self::compute_anchors(&data);
@@ -508,6 +494,7 @@ fn discord_worker_loop(
     let mut presence = PresenceState::new();
     let mut desired: Option<String> = None;
     let mut last_sent: Option<String> = None;
+    let mut last_send_time = Instant::now();
     let mut rpc_call_count: u64 = 0;
     let mut rpc_error_count: u64 = 0;
     let mut last_stats = Instant::now();
@@ -538,15 +525,20 @@ fn discord_worker_loop(
             }
         }
 
-        // Send pending activity if connected
+        // Send pending activity if connected. Also refresh periodically so a
+        // Discord restart is detected even when the activity did not change.
         if let (Some(client), Some(payload)) = (&ipc, &desired) {
-            if last_sent.as_deref() != Some(payload.as_str()) {
-                rpc_call_count += 1;
+            let changed = last_sent.as_deref() != Some(payload.as_str());
+            if changed || last_send_time.elapsed() >= Duration::from_secs(30) {
+                if changed {
+                    rpc_call_count += 1;
+                }
                 match client.send_command(Some(
                     serde_json::from_str::<Value>(payload).unwrap_or(Value::Null),
                 )) {
                     Ok(()) => {
                         last_sent = Some(payload.clone());
+                        last_send_time = Instant::now();
                     }
                     Err(err) => {
                         rpc_error_count += 1;
@@ -869,5 +861,28 @@ mod tests {
             .unwrap();
         assert_eq!(state.anchor_start, Some(start));
         assert_eq!(state.anchor_end, Some(start + 250_000));
+    }
+
+    #[test]
+    fn tiny_duration_fluctuations_do_not_rewrite_anchor() {
+        let mut state = PresenceState::new();
+        state
+            .handle_music(
+                sample_data("Song", "Artist", 10.0, 186.0),
+                true,
+                true,
+                false,
+            )
+            .unwrap();
+        let end = state.anchor_end.unwrap();
+        state
+            .handle_music(
+                sample_data("Song", "Artist", 11.0, 187.0),
+                true,
+                true,
+                false,
+            )
+            .unwrap();
+        assert_eq!(state.anchor_end, Some(end));
     }
 }

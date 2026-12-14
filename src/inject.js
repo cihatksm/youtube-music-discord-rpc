@@ -434,7 +434,13 @@ window.addEventListener('DOMContentLoaded', () => {
                     base.times.musicNow = Math.floor(media.currentTime || base.times.musicNow || 0);
                 }
                 if (Number.isFinite(media.duration) && media.duration > 0) {
-                    base.times.musicMax = Math.floor(media.duration);
+                    const currentMax = Number(base.times.musicMax) || 0;
+                    const mediaMax = Math.round(media.duration);
+                    // Avoid alternating the duration between the media element and the
+                    // player bar slider due to rounding differences.
+                    if (!currentMax || Math.abs(currentMax - mediaMax) > 2) {
+                        base.times.musicMax = mediaMax;
+                    }
                 }
                 sendIfChanged(base, force);
             };
