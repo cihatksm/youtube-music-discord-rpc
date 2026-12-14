@@ -106,6 +106,18 @@ pub struct WindowBounds {
     pub y: Option<f64>,
 }
 
+fn default_language() -> String {
+    "en".to_string()
+}
+
+fn default_close_action() -> String {
+    "tray".to_string()
+}
+
+fn default_minimize_action() -> String {
+    "minimize".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
@@ -115,6 +127,12 @@ pub struct Config {
     pub show_music_button: bool,
     #[serde(rename = "windowBounds")]
     pub window_bounds: Option<WindowBounds>,
+    #[serde(rename = "language", default = "default_language")]
+    pub language: String,
+    #[serde(rename = "closeAction", default = "default_close_action")]
+    pub close_action: String,
+    #[serde(rename = "minimizeAction", default = "default_minimize_action")]
+    pub minimize_action: String,
 }
 
 impl Default for Config {
@@ -123,6 +141,39 @@ impl Default for Config {
             show_ad_button: true,
             show_music_button: true,
             window_bounds: None,
+            language: default_language(),
+            close_action: default_close_action(),
+            minimize_action: default_minimize_action(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn config_old_file_gets_defaults_for_new_fields() {
+        let cfg: Config =
+            serde_json::from_str(r#"{ "showAdButton": false, "showMusicButton": true }"#).unwrap();
+        assert!(!cfg.show_ad_button);
+        assert!(cfg.show_music_button);
+        assert_eq!(cfg.language, "en");
+        assert_eq!(cfg.close_action, "tray");
+        assert_eq!(cfg.minimize_action, "minimize");
+    }
+
+    #[test]
+    fn config_serializes_settings_fields() {
+        let cfg = Config {
+            language: "tr".to_string(),
+            close_action: "exit".to_string(),
+            minimize_action: "tray".to_string(),
+            ..Config::default()
+        };
+        let value = serde_json::to_value(&cfg).unwrap();
+        assert_eq!(value["language"], "tr");
+        assert_eq!(value["closeAction"], "exit");
+        assert_eq!(value["minimizeAction"], "tray");
     }
 }

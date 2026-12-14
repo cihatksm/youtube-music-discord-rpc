@@ -16,7 +16,12 @@ This project is developed under the auspices of [cihatksm.com](https://cihatksm.
 ## 🚀 Features
 
 - Embeds YouTube Music in a lightweight native window (no browser needed)
-- Custom now-playing title bar with album art, track title/artist, playback progress, media controls and window buttons
+- Custom now-playing title bar with album art, track title/artist, playback progress, media controls and custom window buttons
+- Settings page (title bar gear icon or tray menu):
+  - Choose what the close button does: minimize to tray or exit
+  - Choose what the minimize button does: minimize to taskbar or tray
+  - Toggle Discord presence buttons
+  - Switch the interface language between English and Türkçe
 - Displays currently playing songs from YouTube Music on Discord
 - Shows song name, artist, and album artwork
 - Real-time updates

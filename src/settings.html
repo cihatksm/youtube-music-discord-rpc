@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Settings</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: #08080d;
+    color: #f0f0f5;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+  }
+  body {
+    overflow-y: auto;
+    background:
+      radial-gradient(900px 420px at 15% -10%, rgba(79, 92, 255, 0.18), transparent 60%),
+      radial-gradient(700px 380px at 100% 0%, rgba(255, 0, 51, 0.10), transparent 55%),
+      #08080d;
+  }
+  ::-webkit-scrollbar { width: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.24); background-clip: padding-box; border: 2px solid transparent; }
+  .page {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 30px 28px 46px;
+  }
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 26px;
+  }
+  .title-wrap { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .icon-badge {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(79, 124, 255, 0.28), rgba(138, 92, 255, 0.18));
+    border: 1px solid rgba(124, 150, 255, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #9db4ff;
+    flex: 0 0 auto;
+    box-shadow: 0 8px 24px rgba(50, 70, 200, 0.22);
+  }
+  .icon-badge svg { width: 21px; height: 21px; }
+  h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: 0.1px; }
+  .subtitle { margin: 4px 0 0; color: #8d8da3; font-size: 12.5px; }
+  .close-btn {
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: rgba(255, 255, 255, 0.04);
+    color: #cfcfda;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    flex: 0 0 auto;
+  }
+  .close-btn:hover { background: #e81123; border-color: #e81123; color: #fff; }
+  .close-btn svg { width: 16px; height: 16px; }
+  .content { display: flex; flex-direction: column; gap: 16px; }
+  .card {
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.075);
+    border-radius: 16px;
+    padding: 20px 22px;
+    box-shadow: 0 10px 34px rgba(0, 0, 0, 0.22);
+  }
+  .card-head { margin-bottom: 16px; }
+  .card-head h2 {
+    margin: 0 0 4px;
+    font-size: 15px;
+    font-weight: 650;
+    color: #f5f5fa;
+  }
+  .card-head p { margin: 0; color: #85859a; font-size: 12.5px; line-height: 1.45; }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 4px 0;
+  }
+  .row-label { min-width: 0; }
+  .row-title { font-size: 13.5px; font-weight: 550; color: #eaeaf2; }
+  .hint { margin-top: 3px; font-size: 12px; color: #7f7f93; line-height: 1.4; }
+  .divider { height: 1px; background: rgba(255, 255, 255, 0.065); margin: 14px 0; }
+  .options { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .option {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 13px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: rgba(255, 255, 255, 0.025);
+    color: #b9b9cb;
+    font-size: 12.5px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    white-space: nowrap;
+  }
+  .option:hover { background: rgba(255, 255, 255, 0.065); color: #e7e7f2; }
+  .option input { position: absolute; opacity: 0; pointer-events: none; }
+  .radio-dot {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    border: 1.5px solid #66667a;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    transition: border-color 0.15s ease;
+  }
+  .radio-dot::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #7f9cff;
+    transform: scale(0);
+    transition: transform 0.15s ease;
+  }
+  .option:has(input:checked) {
+    background: linear-gradient(180deg, rgba(79, 124, 255, 0.22), rgba(90, 80, 210, 0.15));
+    border-color: rgba(126, 150, 255, 0.55);
+    color: #ffffff;
+    box-shadow: 0 0 0 1px rgba(126, 150, 255, 0.12), 0 6px 18px rgba(45, 65, 180, 0.18);
+  }
+  .option:has(input:checked) .radio-dot { border-color: #8fa8ff; }
+  .option:has(input:checked) .radio-dot::after { transform: scale(1); }
+  .option:has(input:focus-visible) { outline: 2px solid rgba(126, 150, 255, 0.75); outline-offset: 2px; }
+  .toggle-row { align-items: center; }
+  .switch { position: relative; width: 44px; height: 24px; flex: 0 0 auto; cursor: pointer; }
+  .switch input { position: absolute; opacity: 0; pointer-events: none; }
+  .slider {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    transition: background 0.18s ease, border-color 0.18s ease;
+  }
+  .slider::after {
+    content: "";
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    top: 2px;
+    left: 2px;
+    border-radius: 50%;
+    background: #d9d9e6;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    transition: transform 0.18s ease, background 0.18s ease;
+  }
+  .switch input:checked + .slider {
+    background: linear-gradient(90deg, #4f7cff, #7a5cff);
+    border-color: rgba(140, 160, 255, 0.55);
+  }
+  .switch input:checked + .slider::after {
+    transform: translateX(20px);
+    background: #fff;
+  }
+  .switch input:focus-visible + .slider { outline: 2px solid rgba(126, 150, 255, 0.75); outline-offset: 2px; }
+  .select-wrap { position: relative; flex: 0 0 auto; }
+  select {
+    appearance: none;
+    -webkit-appearance: none;
+    min-width: 170px;
+    padding: 9px 38px 9px 13px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.04);
+    color: #f2f2f8;
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  select:hover { background: rgba(255, 255, 255, 0.07); }
+  select:focus { border-color: rgba(126, 150, 255, 0.65); box-shadow: 0 0 0 3px rgba(90, 115, 255, 0.16); }
+  select option { background: #12121a; color: #f2f2f8; }
+  .select-wrap::after {
+    content: "";
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    border-right: 1.8px solid #9393a8;
+    border-bottom: 1.8px solid #9393a8;
+    transform: translateY(-65%) rotate(45deg);
+    pointer-events: none;
+  }
+  .footer-note {
+    margin: 4px 2px 0;
+    color: #74748a;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .footer-note::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #4f7cff;
+    box-shadow: 0 0 8px rgba(79, 124, 255, 0.8);
+  }
+  @media (max-width: 640px) {
+    .page { padding: 22px 16px 36px; }
+    .row { flex-direction: column; align-items: flex-start; gap: 12px; }
+    .options { justify-content: flex-start; }
+    .toggle-row { flex-direction: row; align-items: center; }
+  }
+</style>
+</head>
+<body>
+  <div class="page">
+    <header class="header">
+      <div class="title-wrap">
+        <div class="icon-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 id="pageTitle">Settings</h1>
+          <p class="subtitle" id="pageSubtitle">Customize window behavior, Discord presence and language</p>
+        </div>
+      </div>
+      <button class="close-btn" id="closeBtn" title="Close" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+
+    <main class="content">
+      <section class="card">
+        <div class="card-head">
+          <h2 id="behaviorTitle">Window behavior</h2>
+          <p id="behaviorDesc">Choose what happens when you close or minimize the window.</p>
+        </div>
+        <div class="row">
+          <div class="row-label">
+            <div class="row-title" id="closeLabel">When closing the window</div>
+            <div class="hint" id="closeHint">Action taken when you press the close button.</div>
+          </div>
+          <div class="options">
+            <label class="option">
+              <input type="radio" name="closeAction" value="tray">
+              <span class="radio-dot"></span>
+              <span id="closeTrayLabel">Minimize to system tray</span>
+            </label>
+            <label class="option">
+              <input type="radio" name="closeAction" value="exit">
+              <span class="radio-dot"></span>
+              <span id="closeExitLabel">Exit application</span>
+            </label>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <div class="row">
+          <div class="row-label">
+            <div class="row-title" id="minLabel">When minimizing the window</div>
+            <div class="hint" id="minHint">Action taken when you press the minimize button.</div>
+          </div>
+          <div class="options">
+            <label class="option">
+              <input type="radio" name="minimizeAction" value="minimize">
+              <span class="radio-dot"></span>
+              <span id="minTaskbarLabel">Minimize to taskbar</span>
+            </label>
+            <label class="option">
+              <input type="radio" name="minimizeAction" value="tray">
+              <span class="radio-dot"></span>
+              <span id="minTrayLabel">Minimize to system tray</span>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 id="presenceTitle">Discord presence</h2>
+          <p id="presenceDesc">Choose which buttons appear on your Discord activity card.</p>
+        </div>
+        <div class="row toggle-row">
+          <div class="row-label">
+            <div class="row-title" id="musicBtnLabel">Show YouTube Music button</div>
+            <div class="hint" id="musicBtnHint">Adds a clickable link to the current track.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="showMusic">
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="divider"></div>
+        <div class="row toggle-row">
+          <div class="row-label">
+            <div class="row-title" id="adBtnLabel">Show ad / support button</div>
+            <div class="hint" id="adBtnHint">Adds the cihatksm.com support button.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="showAd">
+            <span class="slider"></span>
+          </label>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 id="languageTitle">Language</h2>
+          <p id="languageDesc">Select the language used in the app interface.</p>
+        </div>
+        <div class="row">
+          <div class="row-label">
+            <div class="row-title" id="languageLabel">Interface language</div>
+          </div>
+          <div class="select-wrap">
+            <select id="language" aria-label="Interface language">
+              <option value="en">English</option>
+              <option value="tr">Türkçe</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <p class="footer-note" id="footerNote">Changes are saved automatically.</p>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const STRINGS = {
+        en: {
+          title: 'Settings',
+          subtitle: 'Customize window behavior, Discord presence and language',
+          closeTitle: 'Close',
+          behaviorTitle: 'Window behavior',
+          behaviorDesc: 'Choose what happens when you close or minimize the window.',
+          closeLabel: 'When closing the window',
+          closeHint: 'Action taken when you press the close button.',
+          closeTrayLabel: 'Minimize to system tray',
+          closeExitLabel: 'Exit application',
+          minLabel: 'When minimizing the window',
+          minHint: 'Action taken when you press the minimize button.',
+          minTaskbarLabel: 'Minimize to taskbar',
+          minTrayLabel: 'Minimize to system tray',
+          presenceTitle: 'Discord presence',
+          presenceDesc: 'Choose which buttons appear on your Discord activity card.',
+          musicBtnLabel: 'Show YouTube Music button',
+          musicBtnHint: 'Adds a clickable link to the current track.',
+          adBtnLabel: 'Show ad / support button',
+          adBtnHint: 'Adds the cihatksm.com support button.',
+          languageTitle: 'Language',
+          languageDesc: 'Select the language used in the app interface.',
+          languageLabel: 'Interface language',
+          footerNote: 'Changes are saved automatically.'
+        },
+        tr: {
+          title: 'Ayarlar',
+          subtitle: 'Pencere davranışını, Discord görünümünü ve dili özelleştirin',
+          closeTitle: 'Kapat',
+          behaviorTitle: 'Pencere davranışı',
+          behaviorDesc: 'Pencereyi kapatırken veya küçültürken ne olacağını seçin.',
+          closeLabel: 'Pencere kapatıldığında',
+          closeHint: 'Kapat butonuna bastığınızda yapılacak işlem.',
+          closeTrayLabel: 'Sistem tepsisine küçült',
+          closeExitLabel: 'Uygulamadan çık',
+          minLabel: 'Pencere küçültüldüğünde',
+          minHint: 'Küçült butonuna bastığınızda yapılacak işlem.',
+          minTaskbarLabel: 'Görev çubuğuna küçült',
+          minTrayLabel: 'Sistem tepsisine küçült',
+          presenceTitle: 'Discord görünümü',
+          presenceDesc: 'Discord etkinlik kartınızda hangi butonların görüneceğini seçin.',
+          musicBtnLabel: 'YouTube Music butonunu göster',
+          musicBtnHint: 'Çalan şarkıya tıklanabilir bir bağlantı ekler.',
+          adBtnLabel: 'Reklam / destek butonunu göster',
+          adBtnHint: 'cihatksm.com destek butonunu ekler.',
+          languageTitle: 'Dil',
+          languageDesc: 'Uygulama arayüzünde kullanılacak dili seçin.',
+          languageLabel: 'Arayüz dili',
+          footerNote: 'Değişiklikler otomatik olarak kaydedilir.'
+        }
+      };
+
+      const els = {
+        pageTitle: document.getElementById('pageTitle'),
+        pageSubtitle: document.getElementById('pageSubtitle'),
+        closeBtn: document.getElementById('closeBtn'),
+        behaviorTitle: document.getElementById('behaviorTitle'),
+        behaviorDesc: document.getElementById('behaviorDesc'),
+        closeLabel: document.getElementById('closeLabel'),
+        closeHint: document.getElementById('closeHint'),
+        closeTrayLabel: document.getElementById('closeTrayLabel'),
+        closeExitLabel: document.getElementById('closeExitLabel'),
+        minLabel: document.getElementById('minLabel'),
+        minHint: document.getElementById('minHint'),
+        minTaskbarLabel: document.getElementById('minTaskbarLabel'),
+        minTrayLabel: document.getElementById('minTrayLabel'),
+        presenceTitle: document.getElementById('presenceTitle'),
+        presenceDesc: document.getElementById('presenceDesc'),
+        musicBtnLabel: document.getElementById('musicBtnLabel'),
+        musicBtnHint: document.getElementById('musicBtnHint'),
+        adBtnLabel: document.getElementById('adBtnLabel'),
+        adBtnHint: document.getElementById('adBtnHint'),
+        languageTitle: document.getElementById('languageTitle'),
+        languageDesc: document.getElementById('languageDesc'),
+        languageLabel: document.getElementById('languageLabel'),
+        footerNote: document.getElementById('footerNote'),
+        showMusic: document.getElementById('showMusic'),
+        showAd: document.getElementById('showAd'),
+        language: document.getElementById('language')
+      };
+
+      let settings = {
+        language: 'en',
+        closeAction: 'tray',
+        minimizeAction: 'minimize',
+        showMusicButton: true,
+        showAdButton: true
+      };
+
+      function post(payload) {
+        try {
+          if (window.ipc && typeof window.ipc.postMessage === 'function') {
+            window.ipc.postMessage(JSON.stringify(payload));
+          }
+        } catch (e) {}
+      }
+
+      function postSettings() {
+        post({
+          action: 'settings',
+          language: settings.language,
+          closeAction: settings.closeAction,
+          minimizeAction: settings.minimizeAction,
+          showMusicButton: settings.showMusicButton,
+          showAdButton: settings.showAdButton
+        });
+      }
+
+      function normalizeSettings() {
+        settings.language = settings.language === 'tr' ? 'tr' : 'en';
+        settings.closeAction = settings.closeAction === 'exit' ? 'exit' : 'tray';
+        settings.minimizeAction = settings.minimizeAction === 'tray' ? 'tray' : 'minimize';
+        settings.showMusicButton = !!settings.showMusicButton;
+        settings.showAdButton = !!settings.showAdButton;
+      }
+
+      function applyTranslations() {
+        const t = STRINGS[settings.language] || STRINGS.en;
+        document.documentElement.lang = settings.language;
+        document.title = t.title;
+        els.pageTitle.textContent = t.title;
+        els.pageSubtitle.textContent = t.subtitle;
+        els.closeBtn.title = t.closeTitle;
+        els.closeBtn.setAttribute('aria-label', t.closeTitle);
+        els.behaviorTitle.textContent = t.behaviorTitle;
+        els.behaviorDesc.textContent = t.behaviorDesc;
+        els.closeLabel.textContent = t.closeLabel;
+        els.closeHint.textContent = t.closeHint;
+        els.closeTrayLabel.textContent = t.closeTrayLabel;
+        els.closeExitLabel.textContent = t.closeExitLabel;
+        els.minLabel.textContent = t.minLabel;
+        els.minHint.textContent = t.minHint;
+        els.minTaskbarLabel.textContent = t.minTaskbarLabel;
+        els.minTrayLabel.textContent = t.minTrayLabel;
+        els.presenceTitle.textContent = t.presenceTitle;
+        els.presenceDesc.textContent = t.presenceDesc;
+        els.musicBtnLabel.textContent = t.musicBtnLabel;
+        els.musicBtnHint.textContent = t.musicBtnHint;
+        els.adBtnLabel.textContent = t.adBtnLabel;
+        els.adBtnHint.textContent = t.adBtnHint;
+        els.languageTitle.textContent = t.languageTitle;
+        els.languageDesc.textContent = t.languageDesc;
+        els.languageLabel.textContent = t.languageLabel;
+        els.footerNote.textContent = t.footerNote;
+        els.language.setAttribute('aria-label', t.languageLabel);
+      }
+
+      function render() {
+        normalizeSettings();
+        const closeRadio = document.querySelector('input[name="closeAction"][value="' + settings.closeAction + '"]');
+        if (closeRadio) closeRadio.checked = true;
+        const minRadio = document.querySelector('input[name="minimizeAction"][value="' + settings.minimizeAction + '"]');
+        if (minRadio) minRadio.checked = true;
+        els.showMusic.checked = settings.showMusicButton;
+        els.showAd.checked = settings.showAdButton;
+        els.language.value = settings.language;
+        applyTranslations();
+      }
+
+      window.applySettings = function (incoming) {
+        if (!incoming) return;
+        settings = Object.assign({}, settings, incoming);
+        render();
+      };
+
+      document.querySelectorAll('input[name="closeAction"]').forEach(function (input) {
+        input.addEventListener('change', function () {
+          if (input.checked) {
+            settings.closeAction = input.value;
+            postSettings();
+          }
+        });
+      });
+
+      document.querySelectorAll('input[name="minimizeAction"]').forEach(function (input) {
+        input.addEventListener('change', function () {
+          if (input.checked) {
+            settings.minimizeAction = input.value;
+            postSettings();
+          }
+        });
+      });
+
+      els.showMusic.addEventListener('change', function () {
+        settings.showMusicButton = els.showMusic.checked;
+        postSettings();
+      });
+
+      els.showAd.addEventListener('change', function () {
+        settings.showAdButton = els.showAd.checked;
+        postSettings();
+      });
+
+      els.language.addEventListener('change', function () {
+        settings.language = els.language.value === 'tr' ? 'tr' : 'en';
+        applyTranslations();
+        postSettings();
+      });
+
+      els.closeBtn.addEventListener('click', function () {
+        post({ action: 'close_settings' });
+      });
+
+      document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') {
+          post({ action: 'close_settings' });
+        }
+      });
+
+      render();
+      post({ action: 'settings_ready' });
+    })();
+  </script>
+</body>
+</html>
