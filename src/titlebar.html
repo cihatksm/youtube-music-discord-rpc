@@ -162,29 +162,69 @@
   }
   .controls { display: none; gap: 2px; margin-right: 4px; }
   .controls.visible { display: flex; }
-  .win { gap: 0; height: 100%; }
+  .win {
+    gap: 4px;
+    height: 100%;
+    padding: 0 10px 0 8px;
+    margin-left: 2px;
+    border-left: 1px solid rgba(255, 255, 255, 0.07);
+  }
   button {
     appearance: none;
-    border: none;
+    border: 1px solid transparent;
     outline: none;
     background: transparent;
     color: #c8c8d4;
     width: 32px;
-    height: 32px;
+    height: 30px;
     border-radius: 8px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     padding: 0;
     cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
   }
   button:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
-  button:active { background: rgba(255, 255, 255, 0.16); }
+  button:active { background: rgba(255, 255, 255, 0.17); }
   button svg { width: 16px; height: 16px; display: block; }
-  .win button { width: 44px; height: 100%; border-radius: 0; color: #cfcfda; }
-  .win button:hover { background: rgba(255, 255, 255, 0.1); }
-  .win button.close:hover { background: #e81123; color: #fff; }
+  .settings-btn {
+    width: 32px;
+    height: 28px;
+    margin-right: 6px;
+    background: rgba(255, 255, 255, 0.035);
+    border-color: rgba(255, 255, 255, 0.05);
+  }
+  .settings-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.12);
+    color: #fff;
+  }
+  .win button {
+    width: 32px;
+    height: 28px;
+    border-radius: 8px;
+    color: #cfcfda;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+  }
+  .win button svg { width: 15px; height: 15px; }
+  .win button:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    transform: translateY(-1px);
+  }
+  .win button:active {
+    background: rgba(255, 255, 255, 0.18);
+    transform: translateY(0);
+  }
+  .win button.close:hover {
+    background: #e81123;
+    border-color: #ff4757;
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(232, 17, 35, 0.35);
+  }
   #playPause .icon-play { display: block; }
   #playPause .icon-pause { display: none; }
   #playPause.is-playing .icon-play { display: none; }
@@ -250,6 +290,13 @@
       </button>
     </div>
 
+    <button id="settings" class="settings-btn" title="Settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+      </svg>
+    </button>
+
     <div class="win">
       <button id="min" title="Minimize" aria-label="Minimize">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12h14"/></svg>
@@ -287,9 +334,49 @@
         playPause: document.getElementById('playPause'),
         prev: document.getElementById('prev'),
         next: document.getElementById('next'),
+        settings: document.getElementById('settings'),
         min: document.getElementById('min'),
         max: document.getElementById('max'),
         close: document.getElementById('close')
+      };
+
+      const I18N = {
+        en: {
+          prev: 'Previous track',
+          playPause: 'Play / Pause',
+          next: 'Next track',
+          settings: 'Settings',
+          minimize: 'Minimize',
+          maximize: 'Maximize / Restore',
+          close: 'Close'
+        },
+        tr: {
+          prev: 'Önceki parça',
+          playPause: 'Oynat / Duraklat',
+          next: 'Sonraki parça',
+          settings: 'Ayarlar',
+          minimize: 'Küçült',
+          maximize: 'Ekranı büyüt / geri yükle',
+          close: 'Kapat'
+        }
+      };
+
+      function setLabel(el, text) {
+        el.title = text;
+        el.setAttribute('aria-label', text);
+      }
+
+      window.setLanguage = function (lang) {
+        const code = I18N[lang] ? lang : 'en';
+        const t = I18N[code];
+        document.documentElement.lang = code;
+        setLabel(els.prev, t.prev);
+        setLabel(els.playPause, t.playPause);
+        setLabel(els.next, t.next);
+        setLabel(els.settings, t.settings);
+        setLabel(els.min, t.minimize);
+        setLabel(els.max, t.maximize);
+        setLabel(els.close, t.close);
       };
 
       const state = {
@@ -374,11 +461,13 @@
       els.next.addEventListener('click', function () {
         if (state.name) post('next');
       });
+      els.settings.addEventListener('click', function () { post('settings'); });
       els.min.addEventListener('click', function () { post('minimize'); });
       els.max.addEventListener('click', function () { post('maximize'); });
       els.close.addEventListener('click', function () { post('close'); });
 
       render();
+      post('ui_ready');
     })();
   </script>
 </body>

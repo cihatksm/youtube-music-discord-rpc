@@ -86,12 +86,15 @@ pub fn check_for_update() -> Option<UpdateInfo> {
     })
 }
 
-pub fn show_update_dialog(info: &UpdateInfo) {
+pub fn show_update_dialog(info: &UpdateInfo, lang: &str) {
     let result = rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Info)
         .set_title(APP_LONGNAME)
         .set_description(format!(
-            "New version is available!\n\nCurrent version: {CURRENT_VERSION}\nNew version: {}",
+            "{}\n\n{}: {CURRENT_VERSION}\n{}: {}",
+            crate::i18n::tr(lang, "update_message"),
+            crate::i18n::tr(lang, "update_current"),
+            crate::i18n::tr(lang, "update_new"),
             info.new_version
         ))
         .set_buttons(rfd::MessageButtons::YesNo)

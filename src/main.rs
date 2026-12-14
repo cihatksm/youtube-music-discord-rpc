@@ -2,6 +2,7 @@
 
 mod config;
 mod discord;
+mod i18n;
 mod models;
 mod music;
 mod updates;
@@ -15,7 +16,7 @@ use discord::{
 };
 use global_hotkey::hotkey::{Code, HotKey, Modifiers};
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager};
-use models::{MusicData, WindowBounds};
+use models::{Config, MusicData, WindowBounds};
 use muda::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use music::MusicState;
 use std::path::PathBuf;
@@ -31,8 +32,22 @@ use tray_icon::{MouseButton, MouseButtonState, TrayIcon, TrayIconEvent};
 use wry::{Rect, WebView};
 
 const MUSIC_URL: &str = "https://music.youtube.com";
-const HOTKEY_LABEL: &str = "Main Window: Ctrl+Shift+M";
 const TITLEBAR_HEIGHT: f64 = 44.0;
+
+#[derive(Debug, Clone, serde::Deserialize)]
+pub struct SettingsMessage {
+    action: String,
+    #[serde(default)]
+    language: Option<String>,
+    #[serde(rename = "closeAction", default)]
+    close_action: Option<String>,
+    #[serde(rename = "minimizeAction", default)]
+    minimize_action: Option<String>,
+    #[serde(rename = "showMusicButton", default)]
+    show_music_button: Option<bool>,
+    #[serde(rename = "showAdButton", default)]
+    show_ad_button: Option<bool>,
+}
 
 pub enum UserEvent {
     Music(MusicData),
@@ -45,19 +60,26 @@ pub enum UserEvent {
     HotKey,
     ThumbarClick(u32),
     Titlebar(String),
+    Settings(SettingsMessage),
     UpdateChecked(Option<updates::UpdateInfo>),
 }
 
 struct TrayState {
     _tray: TrayIcon,
+    open_item: MenuItem,
+    settings_item: MenuItem,
+    shortcuts: Submenu,
+    shortcuts_info: MenuItem,
     show_music_item: CheckMenuItem,
     show_ad_item: CheckMenuItem,
+    exit_item: MenuItem,
 }
 
 struct AppState {
     window: Window,
     webview: WebView,
     titlebar: WebView,
+    settings: WebView,
     config: SharedConfig,
     discord_tx: Sender<DiscordCommand>,
     music: MusicState,
@@ -67,6 +89,7 @@ struct AppState {
     last_maximized: bool,
     #[cfg(windows)]
     thumbar: Option<thumbbar::ThumbarController>,
+    settings_open: bool,
     is_quitting: bool,
 }
 
@@ -138,27 +161,41 @@ fn is_dev_mode() -> bool {
 
 fn create_tray(config: &SharedConfig) -> Option<TrayState> {
     let cfg = current_config(config);
+    let lang = i18n::normalize_lang(&cfg.language);
     let icon = load_tray_icon()?;
 
-    let open_item = MenuItem::with_id("open", "Open Main Window", true, None);
-    let shortcuts_info = MenuItem::with_id("shortcut_info", HOTKEY_LABEL, false, None);
-    let shortcuts = Submenu::with_items("Shortcuts", true, &[&shortcuts_info]).ok()?;
+    let open_item = MenuItem::with_id("open", i18n::tr(lang, "tray_open"), true, None);
+    let settings_item = MenuItem::with_id("settings", i18n::tr(lang, "tray_settings"), true, None);
+    let shortcuts_info = MenuItem::with_id(
+        "shortcut_info",
+        i18n::tr(lang, "tray_shortcut_main"),
+        false,
+        None,
+    );
+    let shortcuts =
+        Submenu::with_items(i18n::tr(lang, "tray_shortcuts"), true, &[&shortcuts_info]).ok()?;
     let show_music_item = CheckMenuItem::with_id(
         "show_music",
-        "Show Youtube Music Button",
+        i18n::tr(lang, "tray_show_music"),
         true,
         cfg.show_music_button,
         None,
     );
-    let show_ad_item =
-        CheckMenuItem::with_id("show_ad", "Show Ad Button", true, cfg.show_ad_button, None);
-    let exit_item = MenuItem::with_id("exit", "Exit", true, None);
+    let show_ad_item = CheckMenuItem::with_id(
+        "show_ad",
+        i18n::tr(lang, "tray_show_ad"),
+        true,
+        cfg.show_ad_button,
+        None,
+    );
+    let exit_item = MenuItem::with_id("exit", i18n::tr(lang, "tray_exit"), true, None);
     let separator_a = PredefinedMenuItem::separator();
     let separator_b = PredefinedMenuItem::separator();
     let separator_c = PredefinedMenuItem::separator();
 
     let menu = Menu::with_items(&[
         &open_item,
+        &settings_item,
         &separator_a,
         &shortcuts,
         &separator_b,
@@ -171,7 +208,7 @@ fn create_tray(config: &SharedConfig) -> Option<TrayState> {
 
     let tray = TrayIcon::builder()
         .with_icon(icon)
-        .with_tooltip("YouTube Music Discord RPC - Running")
+        .with_tooltip(i18n::tr(lang, "tray_tooltip"))
         .with_menu(Box::new(menu))
         .with_menu_on_left_click(false)
         .build()
@@ -184,16 +221,151 @@ fn create_tray(config: &SharedConfig) -> Option<TrayState> {
 
     Some(TrayState {
         _tray: tray,
+        open_item,
+        settings_item,
+        shortcuts,
+        shortcuts_info,
         show_music_item,
         show_ad_item,
+        exit_item,
     })
+}
+
+fn apply_tray_language(tray: &TrayState, lang: &str) {
+    tray.open_item.set_text(i18n::tr(lang, "tray_open"));
+    tray.settings_item.set_text(i18n::tr(lang, "tray_settings"));
+    tray.shortcuts.set_text(i18n::tr(lang, "tray_shortcuts"));
+    tray.shortcuts_info
+        .set_text(i18n::tr(lang, "tray_shortcut_main"));
+    tray.show_music_item
+        .set_text(i18n::tr(lang, "tray_show_music"));
+    tray.show_ad_item.set_text(i18n::tr(lang, "tray_show_ad"));
+    tray.exit_item.set_text(i18n::tr(lang, "tray_exit"));
+    let _ = tray._tray.set_tooltip(Some(i18n::tr(lang, "tray_tooltip")));
+}
+
+fn config_language(config: &Config) -> &'static str {
+    i18n::normalize_lang(&config.language)
+}
+
+fn settings_payload(config: &Config) -> serde_json::Value {
+    serde_json::json!({
+        "language": config_language(config),
+        "closeAction": if config.close_action == "exit" { "exit" } else { "tray" },
+        "minimizeAction": if config.minimize_action == "tray" { "tray" } else { "minimize" },
+        "showMusicButton": config.show_music_button,
+        "showAdButton": config.show_ad_button,
+    })
+}
+
+fn sync_settings_page(state: &AppState) {
+    let cfg = current_config(&state.config);
+    let payload = settings_payload(&cfg);
+    if let Ok(json) = serde_json::to_string(&payload) {
+        let script = format!("window.applySettings && window.applySettings({json});");
+        let _ = state.settings.evaluate_script(&script);
+    }
+}
+
+fn sync_titlebar_language(state: &AppState) {
+    let cfg = current_config(&state.config);
+    let lang = config_language(&cfg);
+    let script = format!("window.setLanguage && window.setLanguage(\"{lang}\");");
+    let _ = state.titlebar.evaluate_script(&script);
+}
+
+fn apply_language(state: &mut AppState, lang: &str) {
+    let lang = i18n::normalize_lang(lang);
+    if let Some(tray) = &state.tray {
+        apply_tray_language(tray, lang);
+    }
+    let script = format!("window.setLanguage && window.setLanguage(\"{lang}\");");
+    let _ = state.titlebar.evaluate_script(&script);
+    sync_settings_page(state);
+}
+
+fn open_settings(state: &mut AppState) {
+    let (_, settings_rect) = webview_rects(&state.window);
+    state.settings_open = true;
+    let _ = state.settings.set_bounds(settings_rect);
+    let _ = state.settings.set_visible(true);
+    sync_settings_page(state);
+    let _ = state.settings.focus();
+}
+
+fn close_settings(state: &mut AppState) {
+    state.settings_open = false;
+    let _ = state.settings.set_visible(false);
+    let _ = state.webview.focus();
+}
+
+fn handle_settings_message(state: &mut AppState, message: SettingsMessage) {
+    match message.action.as_str() {
+        "settings_ready" => sync_settings_page(state),
+        "close_settings" => close_settings(state),
+        "settings" => apply_settings_message(state, &message),
+        _ => {}
+    }
+}
+
+fn apply_settings_message(state: &mut AppState, message: &SettingsMessage) {
+    let old = current_config(&state.config);
+    let mut cfg = old.clone();
+    if let Some(lang) = &message.language {
+        cfg.language = i18n::normalize_lang(lang).to_string();
+    }
+    if let Some(close) = &message.close_action {
+        cfg.close_action = if close == "exit" {
+            "exit".to_string()
+        } else {
+            "tray".to_string()
+        };
+    }
+    if let Some(minimize) = &message.minimize_action {
+        cfg.minimize_action = if minimize == "tray" {
+            "tray".to_string()
+        } else {
+            "minimize".to_string()
+        };
+    }
+    if let Some(value) = message.show_music_button {
+        cfg.show_music_button = value;
+    }
+    if let Some(value) = message.show_ad_button {
+        cfg.show_ad_button = value;
+    }
+
+    let buttons_changed =
+        cfg.show_music_button != old.show_music_button || cfg.show_ad_button != old.show_ad_button;
+    let language_changed = cfg.language != old.language;
+
+    save_config(&cfg);
+    {
+        let mut locked = state.config.lock().unwrap_or_else(|e| e.into_inner());
+        *locked = cfg.clone();
+    }
+
+    if let Some(tray) = &state.tray {
+        tray.show_music_item.set_checked(cfg.show_music_button);
+        tray.show_ad_item.set_checked(cfg.show_ad_button);
+    }
+    if language_changed {
+        apply_language(state, &cfg.language);
+    }
+    if buttons_changed {
+        let _ = state.discord_tx.send(DiscordCommand::Refresh);
+    }
 }
 
 fn show_main_window(state: &mut AppState) {
     state.window.set_visible(true);
     state.window.set_minimized(false);
     state.window.set_focus();
-    let _ = state.webview.focus();
+    if state.settings_open {
+        let _ = state.settings.focus();
+    } else {
+        let _ = state.webview.focus();
+    }
     #[cfg(windows)]
     if let Some(thumbar) = &mut state.thumbar {
         thumbar.update(state.last_thumbar_playing.unwrap_or(false));
@@ -211,6 +383,8 @@ fn quit_app(state: &mut AppState, control_flow: &mut ControlFlow) {
 }
 
 fn handle_exit_request(state: &mut AppState, control_flow: &mut ControlFlow) {
+    let cfg = current_config(&state.config);
+    let lang = config_language(&cfg);
     let playing = state
         .music
         .current
@@ -218,7 +392,7 @@ fn handle_exit_request(state: &mut AppState, control_flow: &mut ControlFlow) {
         .filter(|data| !data.is_paused && !data.name.is_empty())
         .map(|data| {
             let artist = if data.artists.is_empty() {
-                "Unknown"
+                i18n::tr(lang, "unknown_artist")
             } else {
                 data.artists.as_str()
             };
@@ -228,9 +402,11 @@ fn handle_exit_request(state: &mut AppState, control_flow: &mut ControlFlow) {
     if let Some(playing) = playing {
         let result = rfd::MessageDialog::new()
             .set_level(rfd::MessageLevel::Warning)
-            .set_title("YouTube Music Playing")
+            .set_title(i18n::tr(lang, "dialog_playing_title"))
             .set_description(format!(
-                "Music is currently playing. Are you sure you want to exit the application?\n\nPlaying: {playing}"
+                "{}\n\n{}: {playing}",
+                i18n::tr(lang, "dialog_playing_message"),
+                i18n::tr(lang, "dialog_playing_prefix")
             ))
             .set_buttons(rfd::MessageButtons::YesNo)
             .show();
@@ -239,6 +415,30 @@ fn handle_exit_request(state: &mut AppState, control_flow: &mut ControlFlow) {
         }
     }
     quit_app(state, control_flow);
+}
+
+fn handle_close_action(state: &mut AppState, control_flow: &mut ControlFlow) {
+    if state.is_quitting {
+        quit_app(state, control_flow);
+        return;
+    }
+    let cfg = current_config(&state.config);
+    if cfg.close_action == "exit" {
+        handle_exit_request(state, control_flow);
+    } else if state.tray.is_some() {
+        state.window.set_visible(false);
+    } else {
+        handle_exit_request(state, control_flow);
+    }
+}
+
+fn handle_minimize_action(state: &mut AppState) {
+    let cfg = current_config(&state.config);
+    if cfg.minimize_action == "tray" && state.tray.is_some() {
+        state.window.set_visible(false);
+    } else {
+        state.window.set_minimized(true);
+    }
 }
 
 fn titlebar_height(scale_factor: f64) -> u32 {
@@ -263,8 +463,10 @@ fn webview_rects(window: &Window) -> (Rect, Rect) {
 
 fn update_webview_bounds(state: &AppState) {
     let (bar_rect, music_rect) = webview_rects(&state.window);
+    let (_, settings_rect) = webview_rects(&state.window);
     let _ = state.titlebar.set_bounds(bar_rect);
     let _ = state.webview.set_bounds(music_rect);
+    let _ = state.settings.set_bounds(settings_rect);
 }
 
 fn update_titlebar_maximized(state: &mut AppState) {
@@ -361,20 +563,25 @@ fn handle_titlebar_action(state: &mut AppState, action: &str, control_flow: &mut
         "drag" => {
             let _ = state.window.drag_window();
         }
-        "minimize" => state.window.set_minimized(true),
+        "minimize" => handle_minimize_action(state),
         "maximize" => {
             let maximized = state.window.is_maximized();
             state.window.set_maximized(!maximized);
             update_titlebar_maximized(state);
         }
-        "close" => {
-            if state.is_quitting {
-                quit_app(state, control_flow);
-            } else if state.tray.is_some() {
-                state.window.set_visible(false);
+        "close" => handle_close_action(state, control_flow),
+        "settings" => {
+            if state.settings_open {
+                close_settings(state);
             } else {
-                quit_app(state, control_flow);
+                open_settings(state);
             }
+        }
+        "ui_ready" => {
+            if let Some(data) = state.music.current.clone() {
+                update_titlebar_now_playing(&state.titlebar, &data);
+            }
+            sync_titlebar_language(state);
         }
         "prev" => evaluate_music_control(&state.webview, "previous"),
         "play_pause" => evaluate_music_control(&state.webview, "play-pause"),
@@ -401,6 +608,7 @@ fn update_button_setting(state: &mut AppState, which: &str) {
         cfg.clone()
     };
     save_config(&snapshot);
+    sync_settings_page(state);
     let _ = state.discord_tx.send(DiscordCommand::Refresh);
 }
 
@@ -509,6 +717,25 @@ fn main() {
         .build_as_child(&window)
         .expect("failed to create webview");
 
+    let settings_proxy = event_loop.create_proxy();
+    let (_, settings_rect) = webview_rects(&window);
+    let settings = wry::WebViewBuilder::new()
+        .with_bounds(settings_rect)
+        .with_html(include_str!("settings.html"))
+        .with_visible(false)
+        .with_ipc_handler(move |request| {
+            match serde_json::from_str::<SettingsMessage>(request.body()) {
+                Ok(message) => {
+                    let _ = settings_proxy.send_event(UserEvent::Settings(message));
+                }
+                Err(err) => {
+                    eprintln!("[settings] failed to parse IPC payload: {err}");
+                }
+            }
+        })
+        .build_as_child(&window)
+        .expect("failed to create settings webview");
+
     let titlebar_proxy = event_loop.create_proxy();
     let logo_base64 = {
         use base64::Engine as _;
@@ -556,6 +783,7 @@ fn main() {
         window,
         webview,
         titlebar,
+        settings,
         config,
         discord_tx,
         music: MusicState::new(),
@@ -565,6 +793,7 @@ fn main() {
         last_maximized,
         #[cfg(windows)]
         thumbar,
+        settings_open: false,
         is_quitting: false,
     };
 
@@ -574,13 +803,7 @@ fn main() {
         match event {
             Event::WindowEvent { event, .. } => match event {
                 WindowEvent::CloseRequested => {
-                    if state.is_quitting {
-                        quit_app(&mut state, control_flow);
-                    } else if state.tray.is_some() {
-                        state.window.set_visible(false);
-                    } else {
-                        quit_app(&mut state, control_flow);
-                    }
+                    handle_close_action(&mut state, control_flow);
                 }
                 WindowEvent::Moved(_) => {
                     save_window_bounds(&state);
@@ -626,6 +849,10 @@ fn main() {
                     let id: &MenuId = event.id();
                     match id.as_ref() {
                         "open" => show_main_window(&mut state),
+                        "settings" => {
+                            show_main_window(&mut state);
+                            open_settings(&mut state);
+                        }
                         "show_music" => update_button_setting(&mut state, "show_music"),
                         "show_ad" => update_button_setting(&mut state, "show_ad"),
                         "exit" => handle_exit_request(&mut state, control_flow),
@@ -652,8 +879,12 @@ fn main() {
                 UserEvent::Titlebar(action) => {
                     handle_titlebar_action(&mut state, &action, control_flow);
                 }
+                UserEvent::Settings(message) => {
+                    handle_settings_message(&mut state, message);
+                }
                 UserEvent::UpdateChecked(Some(info)) => {
-                    updates::show_update_dialog(&info);
+                    let lang = config_language(&current_config(&state.config));
+                    updates::show_update_dialog(&info, lang);
                 }
                 UserEvent::UpdateChecked(None) => {}
             },
