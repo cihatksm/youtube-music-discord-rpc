@@ -187,6 +187,7 @@
     height: 28px;
     margin-right: 4px;
   }
+  .widget-btn.active { background: #262626; color: #ffffff; }
   .win button {
     width: 32px;
     height: 28px;
@@ -257,6 +258,13 @@
       </button>
     </div>
 
+    <button id="widgetToggle" class="widget-btn" title="Floating widget" aria-label="Floating widget">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+        <rect x="3" y="5" width="18" height="14" rx="2"/>
+        <rect x="12.5" y="11.5" width="6.5" height="4.5" rx="1" fill="currentColor" stroke="none"/>
+      </svg>
+    </button>
+
     <button id="settings" class="settings-btn" title="Settings" aria-label="Settings">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
         <circle cx="12" cy="12" r="3"/>
@@ -301,6 +309,7 @@
         playPause: document.getElementById('playPause'),
         prev: document.getElementById('prev'),
         next: document.getElementById('next'),
+        widgetToggle: document.getElementById('widgetToggle'),
         settings: document.getElementById('settings'),
         min: document.getElementById('min'),
         max: document.getElementById('max'),
@@ -312,6 +321,7 @@
           prev: 'Previous track',
           playPause: 'Play / Pause',
           next: 'Next track',
+          widget: 'Floating widget',
           settings: 'Settings',
           minimize: 'Minimize',
           maximize: 'Maximize / Restore',
@@ -321,11 +331,16 @@
           prev: 'Önceki parça',
           playPause: 'Oynat / Duraklat',
           next: 'Sonraki parça',
+          widget: 'Yüzen widget',
           settings: 'Ayarlar',
           minimize: 'Küçült',
           maximize: 'Ekranı büyüt / geri yükle',
           close: 'Kapat'
         }
+      };
+
+      window.setWidgetActive = function (active) {
+        els.widgetToggle.classList.toggle('active', !!active);
       };
 
       function setLabel(el, text) {
@@ -340,6 +355,7 @@
         setLabel(els.prev, t.prev);
         setLabel(els.playPause, t.playPause);
         setLabel(els.next, t.next);
+        setLabel(els.widgetToggle, t.widget);
         setLabel(els.settings, t.settings);
         setLabel(els.min, t.minimize);
         setLabel(els.max, t.maximize);
@@ -428,6 +444,7 @@
       els.next.addEventListener('click', function () {
         if (state.name) post('next');
       });
+      els.widgetToggle.addEventListener('click', function () { post('widget_toggle'); });
       els.settings.addEventListener('click', function () { post('settings'); });
       els.min.addEventListener('click', function () { post('minimize'); });
       els.max.addEventListener('click', function () { post('maximize'); });

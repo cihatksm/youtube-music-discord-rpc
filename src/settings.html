@@ -270,6 +270,11 @@
               <span id="closeTrayLabel">Minimize to system tray</span>
             </label>
             <label class="option">
+              <input type="radio" name="closeAction" value="widget">
+              <span class="radio-dot"></span>
+              <span id="closeWidgetLabel">Switch to floating widget</span>
+            </label>
+            <label class="option">
               <input type="radio" name="closeAction" value="exit">
               <span class="radio-dot"></span>
               <span id="closeExitLabel">Exit application</span>
@@ -292,6 +297,11 @@
               <input type="radio" name="minimizeAction" value="tray">
               <span class="radio-dot"></span>
               <span id="minTrayLabel">Minimize to system tray</span>
+            </label>
+            <label class="option">
+              <input type="radio" name="minimizeAction" value="widget">
+              <span class="radio-dot"></span>
+              <span id="minWidgetLabel">Switch to floating widget</span>
             </label>
           </div>
         </div>
@@ -320,6 +330,34 @@
           </div>
           <label class="switch">
             <input type="checkbox" id="showAd">
+            <span class="slider"></span>
+          </label>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 id="widgetTitle">Floating widget</h2>
+          <p id="widgetDesc">Show a small always-on-top player that stays above other windows.</p>
+        </div>
+        <div class="row toggle-row">
+          <div class="row-label">
+            <div class="row-title" id="widgetVisibleLabel">Show floating widget</div>
+            <div class="hint" id="widgetVisibleHint">Toggle the mini player overlay.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="widgetVisible">
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="divider"></div>
+        <div class="row toggle-row">
+          <div class="row-label">
+            <div class="row-title" id="widgetTopLabel">Always on top</div>
+            <div class="hint" id="widgetTopHint">Keep the widget above other windows.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="widgetAlwaysOnTop">
             <span class="slider"></span>
           </label>
         </div>
@@ -359,17 +397,25 @@
           closeLabel: 'When closing the window',
           closeHint: 'Action taken when you press the close button.',
           closeTrayLabel: 'Minimize to system tray',
+          closeWidgetLabel: 'Switch to floating widget',
           closeExitLabel: 'Exit application',
           minLabel: 'When minimizing the window',
           minHint: 'Action taken when you press the minimize button.',
           minTaskbarLabel: 'Minimize to taskbar',
           minTrayLabel: 'Minimize to system tray',
+          minWidgetLabel: 'Switch to floating widget',
           presenceTitle: 'Discord presence',
           presenceDesc: 'Choose which buttons appear on your Discord activity card.',
           musicBtnLabel: 'Show YouTube Music button',
           musicBtnHint: 'Adds a clickable link to the current track.',
           adBtnLabel: 'Show ad / support button',
           adBtnHint: 'Adds the cihatksm.com support button.',
+          widgetTitle: 'Floating widget',
+          widgetDesc: 'Show a small always-on-top player that stays above other windows.',
+          widgetVisibleLabel: 'Show floating widget',
+          widgetVisibleHint: 'Toggle the mini player overlay.',
+          widgetTopLabel: 'Always on top',
+          widgetTopHint: 'Keep the widget above other windows.',
           languageTitle: 'Language',
           languageDesc: 'Select the language used in the app interface.',
           languageLabel: 'Interface language',
@@ -384,17 +430,25 @@
           closeLabel: 'Pencere kapatıldığında',
           closeHint: 'Kapat butonuna bastığınızda yapılacak işlem.',
           closeTrayLabel: 'Sistem tepsisine küçült',
+          closeWidgetLabel: 'Yüzen widget\'a geç',
           closeExitLabel: 'Uygulamadan çık',
           minLabel: 'Pencere küçültüldüğünde',
           minHint: 'Küçült butonuna bastığınızda yapılacak işlem.',
           minTaskbarLabel: 'Görev çubuğuna küçült',
           minTrayLabel: 'Sistem tepsisine küçült',
+          minWidgetLabel: 'Yüzen widget\'a geç',
           presenceTitle: 'Discord görünümü',
           presenceDesc: 'Discord etkinlik kartınızda hangi butonların görüneceğini seçin.',
           musicBtnLabel: 'YouTube Music butonunu göster',
           musicBtnHint: 'Çalan şarkıya tıklanabilir bir bağlantı ekler.',
           adBtnLabel: 'Reklam / destek butonunu göster',
           adBtnHint: 'cihatksm.com destek butonunu ekler.',
+          widgetTitle: 'Yüzen widget',
+          widgetDesc: 'Diğer pencerelerin üzerinde kalan küçük bir oynatıcı gösterir.',
+          widgetVisibleLabel: 'Yüzen widget\'ı göster',
+          widgetVisibleHint: 'Mini oynatıcı katmanını açıp kapatın.',
+          widgetTopLabel: 'Her zaman üstte',
+          widgetTopHint: 'Widget\'ı diğer pencerelerin üstünde tutar.',
           languageTitle: 'Dil',
           languageDesc: 'Uygulama arayüzünde kullanılacak dili seçin.',
           languageLabel: 'Arayüz dili',
@@ -411,23 +465,33 @@
         closeLabel: document.getElementById('closeLabel'),
         closeHint: document.getElementById('closeHint'),
         closeTrayLabel: document.getElementById('closeTrayLabel'),
+        closeWidgetLabel: document.getElementById('closeWidgetLabel'),
         closeExitLabel: document.getElementById('closeExitLabel'),
         minLabel: document.getElementById('minLabel'),
         minHint: document.getElementById('minHint'),
         minTaskbarLabel: document.getElementById('minTaskbarLabel'),
         minTrayLabel: document.getElementById('minTrayLabel'),
+        minWidgetLabel: document.getElementById('minWidgetLabel'),
         presenceTitle: document.getElementById('presenceTitle'),
         presenceDesc: document.getElementById('presenceDesc'),
         musicBtnLabel: document.getElementById('musicBtnLabel'),
         musicBtnHint: document.getElementById('musicBtnHint'),
         adBtnLabel: document.getElementById('adBtnLabel'),
         adBtnHint: document.getElementById('adBtnHint'),
+        widgetTitle: document.getElementById('widgetTitle'),
+        widgetDesc: document.getElementById('widgetDesc'),
+        widgetVisibleLabel: document.getElementById('widgetVisibleLabel'),
+        widgetVisibleHint: document.getElementById('widgetVisibleHint'),
+        widgetTopLabel: document.getElementById('widgetTopLabel'),
+        widgetTopHint: document.getElementById('widgetTopHint'),
         languageTitle: document.getElementById('languageTitle'),
         languageDesc: document.getElementById('languageDesc'),
         languageLabel: document.getElementById('languageLabel'),
         footerNote: document.getElementById('footerNote'),
         showMusic: document.getElementById('showMusic'),
         showAd: document.getElementById('showAd'),
+        widgetVisible: document.getElementById('widgetVisible'),
+        widgetAlwaysOnTop: document.getElementById('widgetAlwaysOnTop'),
         language: document.getElementById('language')
       };
 
@@ -436,7 +500,9 @@
         closeAction: 'tray',
         minimizeAction: 'minimize',
         showMusicButton: true,
-        showAdButton: true
+        showAdButton: true,
+        widgetVisible: false,
+        widgetAlwaysOnTop: true
       };
 
       function post(payload) {
@@ -454,16 +520,20 @@
           closeAction: settings.closeAction,
           minimizeAction: settings.minimizeAction,
           showMusicButton: settings.showMusicButton,
-          showAdButton: settings.showAdButton
+          showAdButton: settings.showAdButton,
+          widgetVisible: settings.widgetVisible,
+          widgetAlwaysOnTop: settings.widgetAlwaysOnTop
         });
       }
 
       function normalizeSettings() {
         settings.language = settings.language === 'tr' ? 'tr' : 'en';
-        settings.closeAction = settings.closeAction === 'exit' ? 'exit' : 'tray';
-        settings.minimizeAction = settings.minimizeAction === 'tray' ? 'tray' : 'minimize';
+        settings.closeAction = ['tray', 'widget', 'exit'].includes(settings.closeAction) ? settings.closeAction : 'tray';
+        settings.minimizeAction = ['minimize', 'tray', 'widget'].includes(settings.minimizeAction) ? settings.minimizeAction : 'minimize';
         settings.showMusicButton = !!settings.showMusicButton;
         settings.showAdButton = !!settings.showAdButton;
+        settings.widgetVisible = !!settings.widgetVisible;
+        settings.widgetAlwaysOnTop = !!settings.widgetAlwaysOnTop;
       }
 
       function applyTranslations() {
@@ -479,17 +549,25 @@
         els.closeLabel.textContent = t.closeLabel;
         els.closeHint.textContent = t.closeHint;
         els.closeTrayLabel.textContent = t.closeTrayLabel;
+        els.closeWidgetLabel.textContent = t.closeWidgetLabel;
         els.closeExitLabel.textContent = t.closeExitLabel;
         els.minLabel.textContent = t.minLabel;
         els.minHint.textContent = t.minHint;
         els.minTaskbarLabel.textContent = t.minTaskbarLabel;
         els.minTrayLabel.textContent = t.minTrayLabel;
+        els.minWidgetLabel.textContent = t.minWidgetLabel;
         els.presenceTitle.textContent = t.presenceTitle;
         els.presenceDesc.textContent = t.presenceDesc;
         els.musicBtnLabel.textContent = t.musicBtnLabel;
         els.musicBtnHint.textContent = t.musicBtnHint;
         els.adBtnLabel.textContent = t.adBtnLabel;
         els.adBtnHint.textContent = t.adBtnHint;
+        els.widgetTitle.textContent = t.widgetTitle;
+        els.widgetDesc.textContent = t.widgetDesc;
+        els.widgetVisibleLabel.textContent = t.widgetVisibleLabel;
+        els.widgetVisibleHint.textContent = t.widgetVisibleHint;
+        els.widgetTopLabel.textContent = t.widgetTopLabel;
+        els.widgetTopHint.textContent = t.widgetTopHint;
         els.languageTitle.textContent = t.languageTitle;
         els.languageDesc.textContent = t.languageDesc;
         els.languageLabel.textContent = t.languageLabel;
@@ -505,6 +583,8 @@
         if (minRadio) minRadio.checked = true;
         els.showMusic.checked = settings.showMusicButton;
         els.showAd.checked = settings.showAdButton;
+        els.widgetVisible.checked = settings.widgetVisible;
+        els.widgetAlwaysOnTop.checked = settings.widgetAlwaysOnTop;
         els.language.value = settings.language;
         applyTranslations();
       }
@@ -540,6 +620,16 @@
 
       els.showAd.addEventListener('change', function () {
         settings.showAdButton = els.showAd.checked;
+        postSettings();
+      });
+
+      els.widgetVisible.addEventListener('change', function () {
+        settings.widgetVisible = els.widgetVisible.checked;
+        postSettings();
+      });
+
+      els.widgetAlwaysOnTop.addEventListener('change', function () {
+        settings.widgetAlwaysOnTop = els.widgetAlwaysOnTop.checked;
         postSettings();
       });
 

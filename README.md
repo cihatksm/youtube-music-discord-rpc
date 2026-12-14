@@ -17,10 +17,16 @@ This project is developed under the auspices of [cihatksm.com](https://cihatksm.
 
 - Embeds YouTube Music in a lightweight native window (no browser needed)
 - Custom now-playing title bar with album art, track title/artist, playback progress, media controls and custom window buttons
+- Floating mini-player widget:
+  - Small always-on-top window with track info, artwork, progress and media controls
+  - Toggle from the title bar button or settings page
+  - Remembers its position on screen
+  - Close/minimize actions can switch directly to the widget
 - Settings page (title bar gear icon or tray menu):
-  - Choose what the close button does: minimize to tray or exit
-  - Choose what the minimize button does: minimize to taskbar or tray
+  - Choose what the close button does: minimize to tray, switch to floating widget or exit
+  - Choose what the minimize button does: minimize to taskbar, tray or floating widget
   - Toggle Discord presence buttons
+  - Show/hide the floating widget and toggle always-on-top
   - Switch the interface language between English and Türkçe
 - Displays currently playing songs from YouTube Music on Discord
 - Shows song name, artist, and album artwork
