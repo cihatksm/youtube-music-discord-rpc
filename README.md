@@ -1,6 +1,6 @@
 # YouTube Music Discord RPC
 
-This project is an application that displays your currently playing tracks from YouTube Music as "Now Playing" on Discord.
+This project is an application that displays your currently playing tracks from YouTube Music as "Now Playing" on Discord. It is written in Rust using a native WebView (WebView2 on Windows) instead of Electron.
 
 ## 🛡️ Privacy Policy
 
@@ -15,37 +15,53 @@ This project is developed under the auspices of [cihatksm.com](https://cihatksm.
 
 ## 🚀 Features
 
+- Embeds YouTube Music in a lightweight native window (no browser needed)
 - Displays currently playing songs from YouTube Music on Discord
-- Shows song name, artist, and album information
+- Shows song name, artist, and album artwork
 - Real-time updates
-- Low system resource usage
+- System tray icon with quick settings:
+  - Show/hide the YouTube Music button on Discord presence
+  - Show/hide the ad/support button on Discord presence
+- Windows taskbar thumbnail buttons (previous / play-pause / next)
+- Global shortcut `Ctrl+Shift+M` to show the main window
+- Playing track pause detection
+- Automatic update check via GitLab Releases
+- Very low system resource usage
 
 ## 📋 Requirements
 
-- Windows operating system
+- Windows 10/11 (requires the Microsoft Edge WebView2 Runtime, pre-installed on Windows 11 and most Windows 10 systems)
 - Discord desktop application
-- YouTube Music must be open in web browser
+- Internet connection
 
 ## ⚙️ Installation
 
 1. Download the latest version from the [Releases](https://gitlab.com/CihatKsm/youtube-music-discord-rpc/-/releases) page
 2. Run the downloaded file
-3. Open YouTube Music in your web browser
-4. Open Discord
+3. Open Discord
+4. Use the bundled YouTube Music window to play music
 
-## Building (signed installers)
+## 🛠️ Development
 
-To produce signed Windows installers (recommended to avoid SmartScreen warnings), follow `SIGNING.md` and then run the CI-friendly build which will verify signatures:
-
-```bash
-npm run build:ci
-```
-
-If you only want to build locally without signature verification, run:
+Make sure Rust (stable) is installed: <https://rustup.rs>
 
 ```bash
-npm run build
+# Run in development mode (debug logs + development Discord application ID)
+cargo run
+
+# Build optimized release binary
+cargo build --release
 ```
+
+The release executable is produced at `target/release/ytmusic-discord-rpc.exe`.
+
+Configuration is stored in `%APPDATA%/com.cihatksm.youtube-music-discord-rpc/config.json` (compatible with the previous Electron version).
+
+You can pass `--dev` to enable development logging with a release build.
+
+## 🔐 Code Signing
+
+See `SIGNING.md` for details on signing the Windows executable to reduce SmartScreen warnings.
 
 ## 🤝 Contributing
 
