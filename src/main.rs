@@ -506,8 +506,16 @@ fn main() {
         .expect("failed to create webview");
 
     let titlebar_proxy = event_loop.create_proxy();
-    let titlebar_html =
-        include_str!("titlebar.html").replace("{{VERSION}}", env!("CARGO_PKG_VERSION"));
+    let logo_base64 = {
+        use base64::Engine as _;
+        base64::engine::general_purpose::STANDARD.encode(include_bytes!("../assets/icon.png"))
+    };
+    let titlebar_html = include_str!("titlebar.html")
+        .replace("{{VERSION}}", env!("CARGO_PKG_VERSION"))
+        .replace(
+            "{{LOGO_DATA_URI}}",
+            &format!("data:image/png;base64,{logo_base64}"),
+        );
     let titlebar = wry::WebViewBuilder::new()
         .with_bounds(bar_rect)
         .with_html(titlebar_html)
