@@ -12,8 +12,8 @@
     width: 100%;
     height: 100%;
     overflow: hidden;
-    background: #07070b;
-    color: #f4f4f7;
+    background: #0a0a0a;
+    color: #e8e8e8;
     font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
     font-size: 13px;
     user-select: none;
@@ -28,8 +28,8 @@
     width: 100%;
     height: 100%;
     padding: 0 0 0 12px;
-    background: linear-gradient(180deg, #101017 0%, #0a0a10 100%);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    background: #0a0a0a;
+    border-bottom: 1px solid #1f1f1f;
   }
   .brand {
     display: flex;
@@ -46,7 +46,6 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 2px 6px rgba(255, 0, 51, 0.35);
     flex: 0 0 auto;
   }
   .logo img {
@@ -59,12 +58,12 @@
     font-weight: 600;
     font-size: 12.5px;
     letter-spacing: 0.1px;
-    color: #eaeaef;
+    color: #e8e8e8;
     white-space: nowrap;
   }
   .version {
     font-size: 11px;
-    color: #7d7d8c;
+    color: #7a7a7a;
     white-space: nowrap;
   }
   .now {
@@ -75,27 +74,24 @@
     max-width: min(520px, 46vw);
     flex: 0 1 auto;
     padding: 4px 12px 4px 5px;
-    border-radius: 9px;
-    background: rgba(255, 255, 255, 0.045);
-    border: 1px solid rgba(255, 255, 255, 0.07);
-    transition: background 0.25s ease, border-color 0.25s ease;
+    border-radius: 8px;
+    background: #141414;
+    border: 1px solid #242424;
   }
   .now.has-song {
     display: flex;
-    background: linear-gradient(90deg, rgba(57, 88, 224, 0.32) 0%, rgba(72, 61, 190, 0.18) 100%);
-    border-color: rgba(112, 140, 255, 0.32);
   }
   .thumb {
     width: 28px;
     height: 28px;
-    border-radius: 6px;
+    border-radius: 4px;
     flex: 0 0 auto;
     overflow: hidden;
-    background: rgba(255, 255, 255, 0.08);
+    background: #202020;
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #8b8b9e;
+    color: #8a8a8a;
   }
   .thumb svg { width: 15px; height: 15px; }
   .thumb img { width: 100%; height: 100%; object-fit: cover; display: none; }
@@ -128,7 +124,7 @@
     width: 2px;
     height: 4px;
     border-radius: 1px;
-    background: #8ea6ff;
+    background: #cfcfcf;
     animation: eq-bounce 0.9s ease-in-out infinite;
   }
   .eq i:nth-child(2) { animation-delay: -0.3s; }
@@ -140,19 +136,17 @@
   .title {
     font-weight: 600;
     font-size: 12.5px;
-    color: #a7a7b8;
+    color: #f0f0f0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .now.has-song .title { color: #ffffff; }
   .artist {
     font-size: 11px;
-    color: #9db0ff;
+    color: #9a9a9a;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    opacity: 0.85;
   }
   .spacer { flex: 1 1 auto; min-width: 8px; }
   .controls, .win {
@@ -163,68 +157,42 @@
   .controls { display: none; gap: 2px; margin-right: 4px; }
   .controls.visible { display: flex; }
   .win {
-    gap: 4px;
+    gap: 2px;
     height: 100%;
-    padding: 0 10px 0 8px;
+    padding: 0 8px 0 6px;
     margin-left: 2px;
-    border-left: 1px solid rgba(255, 255, 255, 0.07);
+    border-left: 1px solid #1f1f1f;
   }
   button {
     appearance: none;
-    border: 1px solid transparent;
+    border: none;
     outline: none;
     background: transparent;
-    color: #c8c8d4;
+    color: #b3b3b3;
     width: 32px;
     height: 30px;
-    border-radius: 8px;
+    border-radius: 6px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     padding: 0;
     cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+    transition: background 0.15s ease, color 0.15s ease;
   }
-  button:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
-  button:active { background: rgba(255, 255, 255, 0.17); }
+  button:hover { background: #1f1f1f; color: #ffffff; }
+  button:active { background: #2a2a2a; }
   button svg { width: 16px; height: 16px; display: block; }
   .settings-btn {
     width: 32px;
     height: 28px;
-    margin-right: 6px;
-    background: rgba(255, 255, 255, 0.035);
-    border-color: rgba(255, 255, 255, 0.05);
-  }
-  .settings-btn:hover {
-    background: rgba(255, 255, 255, 0.12);
-    border-color: rgba(255, 255, 255, 0.12);
-    color: #fff;
+    margin-right: 4px;
   }
   .win button {
     width: 32px;
     height: 28px;
-    border-radius: 8px;
-    color: #cfcfda;
-    background: rgba(255, 255, 255, 0.035);
-    border: 1px solid rgba(255, 255, 255, 0.05);
+    color: #b3b3b3;
   }
   .win button svg { width: 15px; height: 15px; }
-  .win button:hover {
-    background: rgba(255, 255, 255, 0.12);
-    border-color: rgba(255, 255, 255, 0.12);
-    color: #fff;
-    transform: translateY(-1px);
-  }
-  .win button:active {
-    background: rgba(255, 255, 255, 0.18);
-    transform: translateY(0);
-  }
-  .win button.close:hover {
-    background: #e81123;
-    border-color: #ff4757;
-    color: #fff;
-    box-shadow: 0 4px 12px rgba(232, 17, 35, 0.35);
-  }
   #playPause .icon-play { display: block; }
   #playPause .icon-pause { display: none; }
   #playPause.is-playing .icon-play { display: none; }
@@ -238,14 +206,13 @@
     right: 0;
     bottom: 0;
     height: 2px;
-    background: rgba(255, 255, 255, 0.04);
+    background: #141414;
     pointer-events: none;
   }
   .progress-fill {
     width: 0%;
     height: 100%;
-    background: linear-gradient(90deg, #4f7cff 0%, #8a5cff 100%);
-    box-shadow: 0 0 8px rgba(96, 125, 255, 0.55);
+    background: #cfcfcf;
   }
 </style>
 </head>
