@@ -293,11 +293,15 @@ fn update_titlebar_now_playing(titlebar: &WebView, data: &MusicData) {
 
 fn evaluate_music_control(webview: &WebView, action: &str) {
     let script = match action {
-        "previous" => "document.querySelector('.previous-button')?.click();",
-        "play-pause" => {
-            "(document.querySelector('#play-pause-button') || document.querySelector('#play-pause-button-mweb') || document.querySelector('.play-pause-button'))?.click();"
+        "previous" => {
+            "(document.querySelector('.previous-button button') || document.querySelector('.previous-button'))?.click();"
         }
-        "next" => "document.querySelector('.next-button')?.click();",
+        "play-pause" => {
+            "(document.querySelector('#play-pause-button button') || document.querySelector('#play-pause-button') || document.querySelector('#play-pause-button-mweb button') || document.querySelector('#play-pause-button-mweb') || document.querySelector('.play-pause-button button') || document.querySelector('.play-pause-button'))?.click();"
+        }
+        "next" => {
+            "(document.querySelector('.next-button button') || document.querySelector('.next-button'))?.click();"
+        }
         _ => return,
     };
     if let Err(err) = webview.evaluate_script(script) {

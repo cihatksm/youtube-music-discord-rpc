@@ -68,7 +68,7 @@
     white-space: nowrap;
   }
   .now {
-    display: flex;
+    display: none;
     align-items: center;
     gap: 8px;
     min-width: 0;
@@ -81,6 +81,7 @@
     transition: background 0.25s ease, border-color 0.25s ease;
   }
   .now.has-song {
+    display: flex;
     background: linear-gradient(90deg, rgba(57, 88, 224, 0.32) 0%, rgba(72, 61, 190, 0.18) 100%);
     border-color: rgba(112, 140, 255, 0.32);
   }
@@ -159,7 +160,8 @@
     align-items: center;
     flex: 0 0 auto;
   }
-  .controls { gap: 2px; margin-right: 4px; }
+  .controls { display: none; gap: 2px; margin-right: 4px; }
+  .controls.visible { display: flex; }
   .win { gap: 0; height: 100%; }
   button {
     appearance: none;
@@ -227,7 +229,7 @@
       <div class="meta">
         <div class="title-row">
           <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span class="title" id="title">Nothing playing</span>
+          <span class="title" id="title"></span>
         </div>
         <span class="artist" id="artist" style="display:none"></span>
       </div>
@@ -235,7 +237,7 @@
 
     <div class="spacer"></div>
 
-    <div class="controls">
+    <div class="controls" id="controls">
       <button id="prev" title="Previous track" aria-label="Previous track">
         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6V5zm3.5 7L18 5v14l-8.5-7z"/></svg>
       </button>
@@ -281,6 +283,7 @@
         title: document.getElementById('title'),
         artist: document.getElementById('artist'),
         progress: document.getElementById('progressFill'),
+        controls: document.getElementById('controls'),
         playPause: document.getElementById('playPause'),
         prev: document.getElementById('prev'),
         next: document.getElementById('next'),
@@ -299,13 +302,14 @@
 
       function render() {
         const hasSong = !!state.name;
-        els.title.textContent = hasSong ? state.name : 'Nothing playing';
+        els.title.textContent = hasSong ? state.name : '';
         els.title.setAttribute('title', hasSong ? state.name : '');
         els.artist.textContent = hasSong ? state.artists : '';
         els.artist.style.display = hasSong && state.artists ? '' : 'none';
         els.now.classList.toggle('has-song', hasSong);
         els.now.classList.toggle('playing', hasSong && !state.isPaused);
         els.now.classList.toggle('paused', hasSong && state.isPaused);
+        els.controls.classList.toggle('visible', hasSong);
         els.playPause.classList.toggle('is-playing', hasSong && !state.isPaused);
 
         if (hasSong && state.imageUrl) {
@@ -358,15 +362,18 @@
         post('drag');
       });
 
-      els.prev.addEventListener('click', function () { post('prev'); });
+      els.prev.addEventListener('click', function () {
+        if (state.name) post('prev');
+      });
       els.playPause.addEventListener('click', function () {
-        if (state.name) {
-          state.isPaused = !state.isPaused;
-          render();
-        }
+        if (!state.name) return;
+        state.isPaused = !state.isPaused;
+        render();
         post('play_pause');
       });
-      els.next.addEventListener('click', function () { post('next'); });
+      els.next.addEventListener('click', function () {
+        if (state.name) post('next');
+      });
       els.min.addEventListener('click', function () { post('minimize'); });
       els.max.addEventListener('click', function () { post('maximize'); });
       els.close.addEventListener('click', function () { post('close'); });
