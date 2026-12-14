@@ -394,14 +394,24 @@ impl PresenceState {
         }
 
         let is_equal_details = old_name == new_name && old_artists == new_artists;
+        let explicit_playing = data.is_playing;
 
         if is_equal_details {
             let old_now = self.old.as_ref().map(|d| d.times.music_now).unwrap_or(-1.0);
-            let is_paused_sample = (old_now - data.times.music_now).abs() < f64::EPSILON;
+            let is_paused_sample = match explicit_playing {
+                Some(true) => false,
+                Some(false) => true,
+                None => (old_now - data.times.music_now).abs() < f64::EPSILON,
+            };
+            let pause_threshold = if explicit_playing == Some(false) {
+                1
+            } else {
+                2
+            };
 
             if is_paused_sample {
                 self.pause_checker += 1;
-                if self.pause_checker >= 2 {
+                if self.pause_checker >= pause_threshold {
                     if !self.paused {
                         log_dev(is_dev, "Music Paused");
                         self.paused = true;
@@ -609,6 +619,7 @@ mod tests {
             song_url: "https://music.youtube.com/watch?v=dQw4w9WgXcQ".to_string(),
             shuffle_on: false,
             repeat_mode: "NONE".to_string(),
+            is_playing: None,
             times: Times {
                 music_min: 0.0,
                 music_max: max,
@@ -667,6 +678,44 @@ mod tests {
             buttons[0]["url"],
             "https://music.youtube.com/watch?v=dQw4w9WgXcQ"
         );
+    }
+
+    #[test]
+    fn explicit_playback_state_controls_pause_without_flicker() {
+        let mut state = PresenceState::new();
+        let mut data = sample_data("Song", "Artist", 10.0, 200.0);
+        data.is_playing = Some(true);
+
+        let initial = state
+            .handle_music(data.clone(), true, true, false)
+            .expect("initial activity");
+        assert!(initial.get("timestamps").is_some());
+
+        // Repeated samples with the same position while still playing must stay active.
+        let same_position = state
+            .handle_music(data.clone(), true, true, false)
+            .expect("still playing activity");
+        assert!(!state.paused);
+        assert!(same_position.get("timestamps").is_some());
+
+        let mut paused_data = data.clone();
+        paused_data.is_playing = Some(false);
+        let paused = state
+            .handle_music(paused_data.clone(), true, true, false)
+            .expect("paused activity immediately");
+        assert!(state.paused);
+        assert!(paused.get("timestamps").is_none());
+
+        assert!(state.handle_music(paused_data, true, true, false).is_none());
+
+        let mut resumed = data;
+        resumed.is_playing = Some(true);
+        resumed.times.music_now = 12.0;
+        let resumed_activity = state
+            .handle_music(resumed, true, true, false)
+            .expect("resumed activity");
+        assert!(!state.paused);
+        assert!(resumed_activity.get("timestamps").is_some());
     }
 
     #[test]

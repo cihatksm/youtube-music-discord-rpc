@@ -298,7 +298,44 @@ window.addEventListener('DOMContentLoaded', () => {
             return { shuffleOn, repeatMode };
         };
 
+        // Read actual playback state from the HTML5 media element (language-independent)
+        const readPlaybackState = () => {
+            try {
+                const media = document.querySelector('video.html5-main-video') ||
+                    document.querySelector('#movie_player video') ||
+                    document.querySelector('video') ||
+                    document.querySelector('audio');
+                if (media) {
+                    return !media.paused && !media.ended;
+                }
+            } catch (e) {
+                // ignore
+            }
+            try {
+                const state = navigator.mediaSession && navigator.mediaSession.playbackState;
+                if (state === 'playing') return true;
+                if (state === 'paused') return false;
+            } catch (e) {
+                // ignore
+            }
+            try {
+                const playButton = (musicBar || document.querySelector('ytmusic-player-bar'))?.querySelector('#play-pause-button, #play-pause-button-mweb, .play-pause-button');
+                const inner = playButton?.querySelector('button');
+                const label = [
+                    playButton?.getAttribute('title'),
+                    playButton?.getAttribute('aria-label'),
+                    inner?.getAttribute('aria-label')
+                ].filter(Boolean).join(' ').toLowerCase();
+                if (/pause|duraklat|pausa|pausieren|pauze|pausar|arrêt|arret/.test(label)) return true;
+                if (playButton?.getAttribute('aria-pressed') === 'true' || playButton?.classList?.contains('playing')) return true;
+            } catch (e) {
+                // ignore
+            }
+            return false;
+        };
+
         const playbackModes = readPlaybackModes();
+        const isPlaying = readPlaybackState();
 
         const musicDetails = {
             name: name,
@@ -307,6 +344,7 @@ window.addEventListener('DOMContentLoaded', () => {
             songUrl: findSongUrl() || window.location.href,
             shuffleOn: playbackModes.shuffleOn,
             repeatMode: playbackModes.repeatMode,
+            isPlaying: isPlaying,
             times: {
                 musicMin: musicMin,
                 musicMax: musicMax,
@@ -327,12 +365,7 @@ window.addEventListener('DOMContentLoaded', () => {
             navigator.mediaSession.setActionHandler('previoustrack', () => controlMusic('previous'));
             navigator.mediaSession.setActionHandler('nexttrack', () => controlMusic('next'));
 
-            const playButton = musicBar.querySelector('#play-pause-button') || musicBar.querySelector('#play-pause-button-mweb') || musicBar.querySelector('.play-pause-button') || document.querySelector('#play-pause-button') || document.querySelector('#play-pause-button-mweb');
-
-            const isPlayingStr = playButton?.getAttribute('aria-label') || playButton?.title || playButton?.getAttribute('label') || '';
-            const isPlaying = isPlayingStr.toLowerCase().includes('pause') || isPlayingStr.toLowerCase().includes('duraklat') || playButton?.getAttribute('aria-pressed') === 'true' || playButton?.classList?.contains('playing');
-
-            navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+            navigator.mediaSession.playbackState = musicDetails.isPlaying ? 'playing' : 'paused';
         }
 
         return musicDetails;
@@ -342,7 +375,7 @@ window.addEventListener('DOMContentLoaded', () => {
     let lastSentHash = null;
     const hashDetails = (d) => {
         try {
-            return [d?.name || '', d?.artists || '', d?.imageUrl || '', d?.songUrl || '', Number(d?.times?.musicNow) || 0, Number(d?.times?.musicMax) || 0, d?.shuffleOn ? '1' : '0', d?.repeatMode || 'NONE'].join('|');
+            return [d?.name || '', d?.artists || '', d?.imageUrl || '', d?.songUrl || '', Number(d?.times?.musicNow) || 0, Number(d?.times?.musicMax) || 0, d?.shuffleOn ? '1' : '0', d?.repeatMode || 'NONE', d?.isPlaying ? '1' : '0'].join('|');
         } catch (e) {
             return JSON.stringify(d || {});
         }
@@ -371,15 +404,16 @@ window.addEventListener('DOMContentLoaded', () => {
         }
     };
 
-    // Attach listeners to any audio element we can find to get accurate time/duration updates
-    let audioAttached = false;
+    // Attach listeners to the HTML5 media element (video on desktop, audio on mweb)
     const attachAudioListeners = () => {
         try {
-            const audios = Array.from(document.querySelectorAll('audio'));
-            if (!audios.length) return;
-            const audio = audios.find(a => a.readyState > 0) || audios[0];
-            if (!audio || audio._rpcAttached) return;
-            audio._rpcAttached = true;
+            const mediaEls = Array.from(document.querySelectorAll('video, audio'));
+            if (!mediaEls.length) return;
+            const media = mediaEls.find(m => m.classList && m.classList.contains('html5-main-video')) ||
+                mediaEls.find(m => m.readyState > 0 || m.currentSrc || m.src) ||
+                mediaEls[0];
+            if (!media || media._rpcAttached) return;
+            media._rpcAttached = true;
 
             const throttled = (() => {
                 let last = 0;
@@ -392,22 +426,28 @@ window.addEventListener('DOMContentLoaded', () => {
                 };
             })();
 
-            const updateFromAudio = () => {
-                const base = getMusicDetails() || {};
+            const updateFromAudio = (force = false) => {
+                const base = getMusicDetails();
+                if (!base || !base.name) return;
                 base.times = base.times || {};
-                base.times.musicNow = Math.floor(audio.currentTime || base.times.musicNow || 0);
-                base.times.musicMax = Math.floor(audio.duration || base.times.musicMax || 0);
-                sendIfChanged(base);
+                if (Number.isFinite(media.currentTime)) {
+                    base.times.musicNow = Math.floor(media.currentTime || base.times.musicNow || 0);
+                }
+                if (Number.isFinite(media.duration) && media.duration > 0) {
+                    base.times.musicMax = Math.floor(media.duration);
+                }
+                sendIfChanged(base, force);
             };
 
-            audio.addEventListener('timeupdate', () => throttled(updateFromAudio, 800));
-            audio.addEventListener('play', () => setTimeout(updateFromAudio, 100));
-            audio.addEventListener('seeked', () => updateFromAudio());
-            audio.addEventListener('durationchange', () => updateFromAudio());
+            media.addEventListener('timeupdate', () => throttled(() => updateFromAudio(false), 800));
+            media.addEventListener('play', () => setTimeout(() => updateFromAudio(true), 120));
+            media.addEventListener('playing', () => setTimeout(() => updateFromAudio(true), 120));
+            media.addEventListener('pause', () => setTimeout(() => updateFromAudio(true), 120));
+            media.addEventListener('seeked', () => updateFromAudio(true));
+            media.addEventListener('durationchange', () => updateFromAudio(true));
 
-            audioAttached = true;
             // Initial push
-            updateFromAudio();
+            updateFromAudio(false);
         } catch (e) {
             // ignore
         }
