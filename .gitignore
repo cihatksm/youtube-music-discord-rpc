@@ -1,6 +1,4 @@
+/target
 /node_modules
 /out
 package-lock.json
-
-# Compiled CSS
-src/ui/templates/widget.compiled.css

@@ -1,6 +1,16 @@
-const { ipcRenderer } = require('electron')
+// Injected by the Rust host application into the YouTube Music webview.
+// Communicates scraped player state to the host via wry's IPC bridge.
 
 window.addEventListener('DOMContentLoaded', () => {
+    const postToHost = (payload) => {
+        try {
+            if (window.ipc && typeof window.ipc.postMessage === 'function') {
+                window.ipc.postMessage(JSON.stringify(payload));
+            }
+        } catch (e) {
+            // ignore IPC failures
+        }
+    };
     // Media Control Function for MediaSession
     const controlMusic = (action) => {
         switch (action) {
@@ -295,12 +305,12 @@ window.addEventListener('DOMContentLoaded', () => {
         }
     };
 
-    const sendIfChanged = (details) => {
-        if (!details) return;
+    const sendIfChanged = (details, force = false) => {
+        if (!details || !details.name) return;
         const h = hashDetails(details);
-        if (h === lastSentHash) return;
+        if (h === lastSentHash && !force) return;
         lastSentHash = h;
-        ipcRenderer.send('music', details);
+        postToHost(details);
     };
 
     // Try reading metadata from navigator.mediaSession (site may set this)
@@ -430,9 +440,9 @@ window.addEventListener('DOMContentLoaded', () => {
                 base.name = base.name || ms.name;
                 base.artists = base.artists || ms.artists;
                 base.imageUrl = base.imageUrl || ms.imageUrl;
-                sendIfChanged(base);
+                sendIfChanged(base, true);
             } else {
-                sendIfChanged(getMusicDetails());
+                sendIfChanged(getMusicDetails(), true);
             }
             attachAudioListeners();
         } catch (err) {

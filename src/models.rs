@@ -1,0 +1,122 @@
+use serde::{Deserialize, Deserializer, Serialize};
+use std::fmt;
+
+fn de_f64<'de, D>(deserializer: D) -> Result<f64, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    struct NumVisitor;
+
+    impl<'de> serde::de::Visitor<'de> for NumVisitor {
+        type Value = f64;
+
+        fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+            f.write_str("a number or numeric string")
+        }
+
+        fn visit_f64<E>(self, v: f64) -> Result<Self::Value, E> {
+            Ok(v)
+        }
+
+        fn visit_i64<E>(self, v: i64) -> Result<Self::Value, E> {
+            Ok(v as f64)
+        }
+
+        fn visit_u64<E>(self, v: u64) -> Result<Self::Value, E> {
+            Ok(v as f64)
+        }
+
+        fn visit_str<E>(self, v: &str) -> Result<Self::Value, E>
+        where
+            E: serde::de::Error,
+        {
+            v.trim().parse::<f64>().or_else(|_| Ok(0.0))
+        }
+
+        fn visit_bool<E>(self, v: bool) -> Result<Self::Value, E> {
+            Ok(if v { 1.0 } else { 0.0 })
+        }
+
+        fn visit_none<E>(self) -> Result<Self::Value, E> {
+            Ok(0.0)
+        }
+
+        fn visit_unit<E>(self) -> Result<Self::Value, E> {
+            Ok(0.0)
+        }
+    }
+
+    deserializer.deserialize_any(NumVisitor)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct Times {
+    #[serde(rename = "musicMin", default, deserialize_with = "de_f64")]
+    pub music_min: f64,
+    #[serde(rename = "musicMax", default, deserialize_with = "de_f64")]
+    pub music_max: f64,
+    #[serde(rename = "musicNow", default, deserialize_with = "de_f64")]
+    pub music_now: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct MusicData {
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub artists: String,
+    #[serde(rename = "imageUrl", default)]
+    pub image_url: String,
+    #[serde(rename = "songUrl", default)]
+    pub song_url: String,
+    #[serde(default)]
+    pub times: Times,
+    #[serde(skip)]
+    pub is_paused: bool,
+}
+
+impl MusicData {
+    pub fn track_key(&self) -> String {
+        format!("{}-{}", self.name, self.artists)
+    }
+
+    pub fn normalize(value: &str) -> String {
+        value.trim().to_lowercase()
+    }
+
+    pub fn same_track(&self, other: &MusicData) -> bool {
+        Self::normalize(&self.name) == Self::normalize(&other.name)
+            && Self::normalize(&self.artists) == Self::normalize(&other.artists)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WindowBounds {
+    pub width: f64,
+    pub height: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Config {
+    #[serde(rename = "showAdButton")]
+    pub show_ad_button: bool,
+    #[serde(rename = "showMusicButton")]
+    pub show_music_button: bool,
+    #[serde(rename = "windowBounds")]
+    pub window_bounds: Option<WindowBounds>,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            show_ad_button: true,
+            show_music_button: true,
+            window_bounds: None,
+        }
+    }
+}
