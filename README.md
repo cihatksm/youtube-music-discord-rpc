@@ -16,6 +16,7 @@ This project is developed under the auspices of [cihatksm.com](https://cihatksm.
 ## 🚀 Features
 
 - Embeds YouTube Music in a lightweight native window (no browser needed)
+- Custom now-playing title bar with album art, track title/artist, playback progress, media controls and window buttons
 - Displays currently playing songs from YouTube Music on Discord
 - Shows song name, artist, and album artwork
 - Real-time updates

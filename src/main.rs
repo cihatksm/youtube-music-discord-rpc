@@ -28,10 +28,11 @@ use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy};
 use tao::window::{Window, WindowBuilder};
 use tray_icon::menu::MenuId;
 use tray_icon::{MouseButton, MouseButtonState, TrayIcon, TrayIconEvent};
-use wry::WebView;
+use wry::{Rect, WebView};
 
 const MUSIC_URL: &str = "https://music.youtube.com";
 const HOTKEY_LABEL: &str = "Main Window: Ctrl+Shift+M";
+const TITLEBAR_HEIGHT: f64 = 44.0;
 
 pub enum UserEvent {
     Music(MusicData),
@@ -43,6 +44,7 @@ pub enum UserEvent {
     Menu(MenuEvent),
     HotKey,
     ThumbarClick(u32),
+    Titlebar(String),
     UpdateChecked(Option<updates::UpdateInfo>),
 }
 
@@ -55,12 +57,14 @@ struct TrayState {
 struct AppState {
     window: Window,
     webview: WebView,
+    titlebar: WebView,
     config: SharedConfig,
     discord_tx: Sender<DiscordCommand>,
     music: MusicState,
     tray: Option<TrayState>,
     hotkey_manager: Option<GlobalHotKeyManager>,
     last_thumbar_playing: Option<bool>,
+    last_maximized: bool,
     #[cfg(windows)]
     thumbar: Option<thumbbar::ThumbarController>,
     is_quitting: bool,
@@ -189,6 +193,7 @@ fn show_main_window(state: &mut AppState) {
     state.window.set_visible(true);
     state.window.set_minimized(false);
     state.window.set_focus();
+    let _ = state.webview.focus();
     #[cfg(windows)]
     if let Some(thumbar) = &mut state.thumbar {
         thumbar.update(state.last_thumbar_playing.unwrap_or(false));
@@ -236,7 +241,74 @@ fn handle_exit_request(state: &mut AppState, control_flow: &mut ControlFlow) {
     quit_app(state, control_flow);
 }
 
+fn titlebar_height(scale_factor: f64) -> u32 {
+    (TITLEBAR_HEIGHT * scale_factor).round().max(28.0) as u32
+}
+
+fn webview_rects(window: &Window) -> (Rect, Rect) {
+    let bar_height = titlebar_height(window.scale_factor());
+    let size = window.inner_size();
+    let width = size.width.max(1);
+    let music_height = size.height.saturating_sub(bar_height).max(1);
+    let bar_rect = Rect {
+        position: wry::dpi::PhysicalPosition::new(0, 0).into(),
+        size: wry::dpi::PhysicalSize::new(width, bar_height).into(),
+    };
+    let music_rect = Rect {
+        position: wry::dpi::PhysicalPosition::new(0, bar_height as i32).into(),
+        size: wry::dpi::PhysicalSize::new(width, music_height).into(),
+    };
+    (bar_rect, music_rect)
+}
+
+fn update_webview_bounds(state: &AppState) {
+    let (bar_rect, music_rect) = webview_rects(&state.window);
+    let _ = state.titlebar.set_bounds(bar_rect);
+    let _ = state.webview.set_bounds(music_rect);
+}
+
+fn update_titlebar_maximized(state: &mut AppState) {
+    let maximized = state.window.is_maximized();
+    if maximized != state.last_maximized {
+        state.last_maximized = maximized;
+        let script = format!("window.setMaximized && window.setMaximized({maximized});");
+        let _ = state.titlebar.evaluate_script(&script);
+    }
+}
+
+fn update_titlebar_now_playing(titlebar: &WebView, data: &MusicData) {
+    let payload = serde_json::json!({
+        "name": data.name,
+        "artists": data.artists,
+        "imageUrl": data.image_url,
+        "isPaused": data.is_paused,
+        "musicNow": data.times.music_now,
+        "musicMax": data.times.music_max,
+    });
+    if let Ok(json) = serde_json::to_string(&payload) {
+        let script = format!("window.updateNowPlaying && window.updateNowPlaying({json});");
+        let _ = titlebar.evaluate_script(&script);
+    }
+}
+
+fn evaluate_music_control(webview: &WebView, action: &str) {
+    let script = match action {
+        "previous" => "document.querySelector('.previous-button')?.click();",
+        "play-pause" => {
+            "(document.querySelector('#play-pause-button') || document.querySelector('#play-pause-button-mweb') || document.querySelector('.play-pause-button'))?.click();"
+        }
+        "next" => "document.querySelector('.next-button')?.click();",
+        _ => return,
+    };
+    if let Err(err) = webview.evaluate_script(script) {
+        eprintln!("[music] evaluate_script failed: {err}");
+    }
+}
+
 fn save_window_bounds(state: &AppState) {
+    if state.window.is_maximized() {
+        return;
+    }
     let size = state.window.inner_size();
     let position = state.window.outer_position().ok();
     let mut cfg = state.config.lock().unwrap_or_else(|e| e.into_inner());
@@ -265,6 +337,7 @@ fn handle_music(state: &mut AppState, data: MusicData, proxy: &EventLoopProxy<Us
         });
     }
 
+    update_titlebar_now_playing(&state.titlebar, &outcome.data);
     let _ = state
         .discord_tx
         .send(DiscordCommand::SetMusic(outcome.data));
@@ -276,6 +349,33 @@ fn handle_music(state: &mut AppState, data: MusicData, proxy: &EventLoopProxy<Us
         if let Some(thumbar) = &mut state.thumbar {
             thumbar.update(is_playing);
         }
+    }
+}
+
+fn handle_titlebar_action(state: &mut AppState, action: &str, control_flow: &mut ControlFlow) {
+    match action {
+        "drag" => {
+            let _ = state.window.drag_window();
+        }
+        "minimize" => state.window.set_minimized(true),
+        "maximize" => {
+            let maximized = state.window.is_maximized();
+            state.window.set_maximized(!maximized);
+            update_titlebar_maximized(state);
+        }
+        "close" => {
+            if state.is_quitting {
+                quit_app(state, control_flow);
+            } else if state.tray.is_some() {
+                state.window.set_visible(false);
+            } else {
+                quit_app(state, control_flow);
+            }
+        }
+        "prev" => evaluate_music_control(&state.webview, "previous"),
+        "play_pause" => evaluate_music_control(&state.webview, "play-pause"),
+        "next" => evaluate_music_control(&state.webview, "next"),
+        _ => {}
     }
 }
 
@@ -360,11 +460,19 @@ fn main() {
 
     let mut window_builder = WindowBuilder::new()
         .with_title("YouTube Music")
+        .with_decorations(false)
         .with_inner_size(PhysicalSize::new(
-            bounds.width.max(200.0) as u32,
-            bounds.height.max(200.0) as u32,
+            bounds.width.max(720.0) as u32,
+            bounds.height.max(480.0) as u32,
         ))
+        .with_min_inner_size(PhysicalSize::new(720, 480))
         .with_window_icon(load_window_icon());
+
+    #[cfg(windows)]
+    {
+        use tao::platform::windows::WindowBuilderExtWindows;
+        window_builder = window_builder.with_undecorated_shadow(true);
+    }
 
     if let (Some(x), Some(y)) = (bounds.x, bounds.y) {
         window_builder = window_builder.with_position(PhysicalPosition::new(x as i32, y as i32));
@@ -374,8 +482,12 @@ fn main() {
         .build(&event_loop)
         .expect("failed to create main window");
 
+    let (bar_rect, music_rect) = webview_rects(&window);
+    let last_maximized = window.is_maximized();
+
     let ipc_proxy = event_loop.create_proxy();
     let webview = wry::WebViewBuilder::new()
+        .with_bounds(music_rect)
         .with_url(MUSIC_URL)
         .with_initialization_script(include_str!("inject.js"))
         .with_devtools(is_dev)
@@ -390,8 +502,25 @@ fn main() {
                 }
             }
         })
-        .build(&window)
+        .build_as_child(&window)
         .expect("failed to create webview");
+
+    let titlebar_proxy = event_loop.create_proxy();
+    let titlebar_html =
+        include_str!("titlebar.html").replace("{{VERSION}}", env!("CARGO_PKG_VERSION"));
+    let titlebar = wry::WebViewBuilder::new()
+        .with_bounds(bar_rect)
+        .with_html(titlebar_html)
+        .with_ipc_handler(move |request| {
+            if let Ok(value) = serde_json::from_str::<serde_json::Value>(request.body()) {
+                if let Some(action) = value.get("action").and_then(|v| v.as_str()) {
+                    let _ = titlebar_proxy.send_event(UserEvent::Titlebar(action.to_string()));
+                }
+            }
+        })
+        .build_as_child(&window)
+        .expect("failed to create titlebar webview");
+    let _ = webview.focus();
 
     let tray = create_tray(&config);
 
@@ -414,12 +543,14 @@ fn main() {
     let mut state = AppState {
         window,
         webview,
+        titlebar,
         config,
         discord_tx,
         music: MusicState::new(),
         tray,
         hotkey_manager,
         last_thumbar_playing: None,
+        last_maximized,
         #[cfg(windows)]
         thumbar,
         is_quitting: false,
@@ -439,8 +570,16 @@ fn main() {
                         quit_app(&mut state, control_flow);
                     }
                 }
-                WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
+                WindowEvent::Moved(_) => {
                     save_window_bounds(&state);
+                }
+                WindowEvent::Resized(_) => {
+                    save_window_bounds(&state);
+                    update_webview_bounds(&state);
+                    update_titlebar_maximized(&mut state);
+                }
+                WindowEvent::ScaleFactorChanged { .. } => {
+                    update_webview_bounds(&state);
                 }
                 _ => {}
             },
@@ -453,6 +592,7 @@ fn main() {
                     image_url,
                 } => {
                     if let Some(updated) = state.music.apply_thumbnail(&cache_key, image_url) {
+                        update_titlebar_now_playing(&state.titlebar, &updated);
                         let _ = state.discord_tx.send(DiscordCommand::SetMusic(updated));
                     }
                 }
@@ -482,26 +622,23 @@ fn main() {
                 }
                 UserEvent::HotKey => show_main_window(&mut state),
                 UserEvent::ThumbarClick(button_id) => {
-                    let script = match button_id {
-                        #[cfg(windows)]
-                        thumbbar::BUTTON_PREV_ID => {
-                            "document.querySelector('.previous-button')?.click();"
-                        }
-                        #[cfg(windows)]
-                        thumbbar::BUTTON_PLAY_PAUSE_ID => {
-                            "(document.querySelector('#play-pause-button') || document.querySelector('#play-pause-button-mweb') || document.querySelector('.play-pause-button'))?.click();"
-                        }
-                        #[cfg(windows)]
-                        thumbbar::BUTTON_NEXT_ID => {
-                            "document.querySelector('.next-button')?.click();"
-                        }
-                        _ => "",
-                    };
-                    if !script.is_empty() {
-                        if let Err(err) = state.webview.evaluate_script(script) {
-                            eprintln!("[thumbar] evaluate_script failed: {err}");
+                    #[cfg(windows)]
+                    {
+                        let action = match button_id {
+                            thumbbar::BUTTON_PREV_ID => "previous",
+                            thumbbar::BUTTON_PLAY_PAUSE_ID => "play-pause",
+                            thumbbar::BUTTON_NEXT_ID => "next",
+                            _ => "",
+                        };
+                        if !action.is_empty() {
+                            evaluate_music_control(&state.webview, action);
                         }
                     }
+                    #[cfg(not(windows))]
+                    let _ = button_id;
+                }
+                UserEvent::Titlebar(action) => {
+                    handle_titlebar_action(&mut state, &action, control_flow);
                 }
                 UserEvent::UpdateChecked(Some(info)) => {
                     updates::show_update_dialog(&info);
