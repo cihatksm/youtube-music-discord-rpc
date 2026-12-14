@@ -200,6 +200,8 @@ mod tests {
             artists: "Artist".to_string(),
             image_url: image_url.to_string(),
             song_url: song_url.to_string(),
+            shuffle_on: false,
+            repeat_mode: "NONE".to_string(),
             times: Times {
                 music_min: 0.0,
                 music_max: 200.0,
@@ -280,6 +282,24 @@ mod tests {
             again.data.image_url,
             "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
         );
+    }
+
+    #[test]
+    fn deserializes_injected_playback_modes() {
+        let payload = r#"{
+            "name": "Song",
+            "artists": "Artist",
+            "imageUrl": "https://example.com/img.jpg",
+            "songUrl": "https://music.youtube.com/watch?v=dQw4w9WgXcQ",
+            "shuffleOn": true,
+            "repeatMode": "ALL",
+            "times": { "musicMin": "0", "musicMax": "180", "musicNow": "42" }
+        }"#;
+        let data: MusicData = serde_json::from_str(payload).unwrap();
+        assert!(data.shuffle_on);
+        assert_eq!(data.repeat_mode, "ALL");
+        assert_eq!(data.times.music_now, 42.0);
+        assert_eq!(data.times.music_max, 180.0);
     }
 
     #[test]

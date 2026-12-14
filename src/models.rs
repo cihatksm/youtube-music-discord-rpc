@@ -69,6 +69,10 @@ pub struct MusicData {
     pub image_url: String,
     #[serde(rename = "songUrl", default)]
     pub song_url: String,
+    #[serde(rename = "shuffleOn", default)]
+    pub shuffle_on: bool,
+    #[serde(rename = "repeatMode", default)]
+    pub repeat_mode: String,
     #[serde(default)]
     pub times: Times,
     #[serde(skip)]
