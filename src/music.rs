@@ -65,12 +65,15 @@ impl MusicState {
     }
 
     pub fn process(&mut self, mut data: MusicData) -> UpdateOutcome {
-        let is_paused = match &self.current {
-            Some(prev) => {
-                prev.same_track(&data)
-                    && (prev.times.music_now - data.times.music_now).abs() < f64::EPSILON
-            }
-            None => false,
+        let is_paused = match data.is_playing {
+            Some(playing) => !playing,
+            None => match &self.current {
+                Some(prev) => {
+                    prev.same_track(&data)
+                        && (prev.times.music_now - data.times.music_now).abs() < f64::EPSILON
+                }
+                None => false,
+            },
         };
         data.is_paused = is_paused;
 
@@ -202,6 +205,7 @@ mod tests {
             song_url: song_url.to_string(),
             shuffle_on: false,
             repeat_mode: "NONE".to_string(),
+            is_playing: None,
             times: Times {
                 music_min: 0.0,
                 music_max: 200.0,
@@ -300,6 +304,25 @@ mod tests {
         assert_eq!(data.repeat_mode, "ALL");
         assert_eq!(data.times.music_now, 42.0);
         assert_eq!(data.times.music_max, 180.0);
+    }
+
+    #[test]
+    fn explicit_playback_state_prevents_pause_flicker() {
+        let mut state = MusicState::new();
+        let mut first = sample_data(
+            "Song",
+            10.0,
+            "https://music.youtube.com/watch?v=dQw4w9WgXcQ",
+            "https://example.com/img.jpg",
+        );
+        first.is_playing = Some(true);
+        assert!(!state.process(first.clone()).is_paused);
+        // Two identical timestamps while the video is still playing must not look paused.
+        assert!(!state.process(first.clone()).is_paused);
+
+        let mut paused = first;
+        paused.is_playing = Some(false);
+        assert!(state.process(paused).is_paused);
     }
 
     #[test]

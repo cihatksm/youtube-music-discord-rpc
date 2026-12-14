@@ -73,6 +73,8 @@ pub struct MusicData {
     pub shuffle_on: bool,
     #[serde(rename = "repeatMode", default)]
     pub repeat_mode: String,
+    #[serde(rename = "isPlaying", default)]
+    pub is_playing: Option<bool>,
     #[serde(default)]
     pub times: Times,
     #[serde(skip)]
