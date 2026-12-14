@@ -259,11 +259,54 @@ window.addEventListener('DOMContentLoaded', () => {
             }
         };
 
+        // Read shuffle and repeat state from the player bar (desktop + mweb fallbacks)
+        const readPlaybackModes = () => {
+            let shuffleOn = false;
+            let repeatMode = 'NONE';
+            try {
+                const bar = musicBar || document.querySelector('ytmusic-player-bar');
+                if (!bar) return { shuffleOn: false, repeatMode: 'NONE' };
+
+                if (typeof bar.shuffleOn === 'boolean') {
+                    shuffleOn = bar.shuffleOn;
+                } else {
+                    const shuffleBtn = bar.querySelector('.shuffle button') || bar.querySelector('.shuffle');
+                    const pressed = (shuffleBtn?.getAttribute('aria-pressed') || '').toString().toLowerCase();
+                    const cls = (shuffleBtn?.getAttribute('class') || '').toString().toLowerCase();
+                    shuffleOn = pressed === 'true' || cls.includes('active');
+                }
+
+                if (typeof bar.repeatMode === 'string') {
+                    const mode = bar.repeatMode.toUpperCase();
+                    if (mode.includes('ONE') || mode.includes('SINGLE')) repeatMode = 'ONE';
+                    else if (mode.includes('ALL') || mode.includes('LIST')) repeatMode = 'ALL';
+                    else repeatMode = 'NONE';
+                } else {
+                    const repeatEl = bar.querySelector('.repeat button') || bar.querySelector('.repeat');
+                    const label = (
+                        (repeatEl?.getAttribute('aria-label') || '') + ' ' +
+                        (repeatEl?.getAttribute('title') || '') + ' ' +
+                        (repeatEl?.textContent || '')
+                    ).toLowerCase();
+                    if (/one|single|bir şarkı|tek şarkı/.test(label)) repeatMode = 'ONE';
+                    else if (/all|playlist|tümünü|liste/.test(label)) repeatMode = 'ALL';
+                    else repeatMode = 'NONE';
+                }
+            } catch (e) {
+                // ignore mode detection failures
+            }
+            return { shuffleOn, repeatMode };
+        };
+
+        const playbackModes = readPlaybackModes();
+
         const musicDetails = {
             name: name,
             artists: artists,
             imageUrl: imageUrl,
             songUrl: findSongUrl() || window.location.href,
+            shuffleOn: playbackModes.shuffleOn,
+            repeatMode: playbackModes.repeatMode,
             times: {
                 musicMin: musicMin,
                 musicMax: musicMax,
@@ -299,7 +342,7 @@ window.addEventListener('DOMContentLoaded', () => {
     let lastSentHash = null;
     const hashDetails = (d) => {
         try {
-            return [d?.name || '', d?.artists || '', d?.imageUrl || '', d?.songUrl || '', Number(d?.times?.musicNow) || 0, Number(d?.times?.musicMax) || 0].join('|');
+            return [d?.name || '', d?.artists || '', d?.imageUrl || '', d?.songUrl || '', Number(d?.times?.musicNow) || 0, Number(d?.times?.musicMax) || 0, d?.shuffleOn ? '1' : '0', d?.repeatMode || 'NONE'].join('|');
         } catch (e) {
             return JSON.stringify(d || {});
         }

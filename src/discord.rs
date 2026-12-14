@@ -12,6 +12,12 @@ pub const DISCORD_CLIENT_ID_DEV: &str = "758385144947671083";
 pub const DISCORD_CLIENT_ID_PROD: &str = "1380509208176365789";
 const MUSIC_URL: &str = "https://music.youtube.com";
 const AD_URL: &str = "https://cihatksm.com";
+const SMALL_IMAGE_REPEAT_ONE: &str =
+    "https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/1f502.png";
+const SMALL_IMAGE_REPEAT_ALL: &str =
+    "https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/1f501.png";
+const SMALL_IMAGE_SHUFFLE: &str =
+    "https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/1f500.png";
 
 #[derive(Debug)]
 pub enum DiscordCommand {
@@ -206,6 +212,37 @@ fn log_dev(is_dev: bool, message: impl AsRef<str>) {
     }
 }
 
+fn small_badge(data: &MusicData) -> Option<(&'static str, String)> {
+    let repeat = data.repeat_mode.trim().to_ascii_uppercase();
+    let repeat_one = matches!(repeat.as_str(), "ONE" | "SINGLE");
+    let repeat_all = matches!(repeat.as_str(), "ALL" | "LIST" | "PLAYLIST");
+    let shuffle = data.shuffle_on;
+
+    if !repeat_one && !repeat_all && !shuffle {
+        return None;
+    }
+
+    let image = if repeat_one {
+        SMALL_IMAGE_REPEAT_ONE
+    } else if repeat_all {
+        SMALL_IMAGE_REPEAT_ALL
+    } else {
+        SMALL_IMAGE_SHUFFLE
+    };
+
+    let mut parts: Vec<&str> = Vec::new();
+    if repeat_one {
+        parts.push("Repeating one track");
+    } else if repeat_all {
+        parts.push("Repeating all");
+    }
+    if shuffle {
+        parts.push("Shuffle on");
+    }
+
+    Some((image, parts.join(" • ")))
+}
+
 fn build_activity(
     data: &MusicData,
     show_music_button: bool,
@@ -219,11 +256,16 @@ fn build_activity(
     activity.insert("state".to_string(), json!(data.artists));
     activity.insert("instance".to_string(), json!(false));
 
+    let mut assets = serde_json::Map::new();
     if !data.image_url.is_empty() {
-        activity.insert(
-            "assets".to_string(),
-            json!({ "large_image": data.image_url }),
-        );
+        assets.insert("large_image".to_string(), json!(data.image_url));
+    }
+    if let Some((small_image, small_text)) = small_badge(data) {
+        assets.insert("small_image".to_string(), json!(small_image));
+        assets.insert("small_text".to_string(), json!(small_text));
+    }
+    if !assets.is_empty() {
+        activity.insert("assets".to_string(), Value::Object(assets));
     }
 
     if !paused {
@@ -565,6 +607,8 @@ mod tests {
             artists: artist.to_string(),
             image_url: "https://example.com/art.jpg".to_string(),
             song_url: "https://music.youtube.com/watch?v=dQw4w9WgXcQ".to_string(),
+            shuffle_on: false,
+            repeat_mode: "NONE".to_string(),
             times: Times {
                 music_min: 0.0,
                 music_max: max,
@@ -623,6 +667,41 @@ mod tests {
             buttons[0]["url"],
             "https://music.youtube.com/watch?v=dQw4w9WgXcQ"
         );
+    }
+
+    #[test]
+    fn shows_small_badge_for_repeat_and_shuffle_modes() {
+        let mut data = sample_data("Song", "Artist", 10.0, 200.0);
+        let normal = build_activity(&data, true, true, false, Some((1, 2)));
+        assert!(normal["assets"].get("small_image").is_none());
+        assert!(normal["assets"].get("small_text").is_none());
+
+        data.repeat_mode = "ONE".to_string();
+        let repeat_one = build_activity(&data, true, true, false, Some((1, 2)));
+        assert_eq!(repeat_one["assets"]["small_image"], SMALL_IMAGE_REPEAT_ONE);
+        assert_eq!(repeat_one["assets"]["small_text"], "Repeating one track");
+
+        data.repeat_mode = "ALL".to_string();
+        let repeat_all = build_activity(&data, true, true, false, Some((1, 2)));
+        assert_eq!(repeat_all["assets"]["small_image"], SMALL_IMAGE_REPEAT_ALL);
+        assert_eq!(repeat_all["assets"]["small_text"], "Repeating all");
+
+        data.repeat_mode = "NONE".to_string();
+        data.shuffle_on = true;
+        let shuffle = build_activity(&data, true, true, false, Some((1, 2)));
+        assert_eq!(shuffle["assets"]["small_image"], SMALL_IMAGE_SHUFFLE);
+        assert_eq!(shuffle["assets"]["small_text"], "Shuffle on");
+
+        data.repeat_mode = "ALL".to_string();
+        let both = build_activity(&data, true, true, false, Some((1, 2)));
+        assert_eq!(both["assets"]["small_image"], SMALL_IMAGE_REPEAT_ALL);
+        assert_eq!(both["assets"]["small_text"], "Repeating all • Shuffle on");
+
+        // Small badge is still attached even if artwork is missing.
+        data.image_url.clear();
+        let no_art = build_activity(&data, true, true, false, Some((1, 2)));
+        assert!(no_art["assets"].get("large_image").is_none());
+        assert_eq!(no_art["assets"]["small_image"], SMALL_IMAGE_REPEAT_ALL);
     }
 
     #[test]
