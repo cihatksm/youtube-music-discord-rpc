@@ -71,6 +71,17 @@ Configuration is stored in `%APPDATA%/com.cihatksm.youtube-music-discord-rpc/con
 
 You can pass `--dev` to enable development logging with a release build.
 
+## 📦 Installer
+
+The Windows installer is built with NSIS:
+
+```bash
+cargo build --release
+makensis installer.nsi
+```
+
+The generated setup file is written to `out/Youtube Music Discord RPC-v<version>-Setup.exe`.
+
 ## 🔐 Code Signing
 
 See `SIGNING.md` for details on signing the Windows executable to reduce SmartScreen warnings.
