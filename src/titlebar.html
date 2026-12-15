@@ -367,7 +367,8 @@
         artists: '',
         imageUrl: '',
         isPaused: false,
-        progressPct: 0
+        progressPct: 0,
+        animateProgress: false
       };
 
       function render() {
@@ -392,13 +393,15 @@
           els.thumbWrap.classList.remove('has-image');
         }
 
-        els.progress.style.transition = hasSong && !state.isPaused ? 'width 1.4s linear' : 'none';
+        const shouldAnimate = state.animateProgress && hasSong && !state.isPaused;
+        els.progress.style.transition = shouldAnimate ? 'width 0.9s linear' : 'none';
         els.progress.style.width = state.progressPct + '%';
       }
 
       window.updateNowPlaying = function (data) {
         if (!data) return;
         const previousSong = state.name + '|' + state.artists;
+        const previousPct = state.progressPct;
         state.name = data.name || '';
         state.artists = data.artists || '';
         const currentSong = state.name + '|' + state.artists;
@@ -410,7 +413,9 @@
         state.isPaused = !!data.isPaused;
         const max = Number(data.musicMax) || 0;
         const now = Number(data.musicNow) || 0;
-        state.progressPct = max > 0 ? Math.max(0, Math.min(100, (now / max) * 100)) : 0;
+        const newPct = max > 0 ? Math.max(0, Math.min(100, (now / max) * 100)) : 0;
+        state.animateProgress = previousSong === currentSong && newPct >= previousPct && !state.isPaused;
+        state.progressPct = newPct;
         render();
       };
 
@@ -438,6 +443,7 @@
       els.playPause.addEventListener('click', function () {
         if (!state.name) return;
         state.isPaused = !state.isPaused;
+        state.animateProgress = false;
         render();
         post('play_pause');
       });

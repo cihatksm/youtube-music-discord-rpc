@@ -237,6 +237,7 @@ fn build_activity(
     anchors: Option<(i64, i64)>,
 ) -> Value {
     let mut activity = serde_json::Map::new();
+    activity.insert("name".to_string(), json!(data.name));
     activity.insert("type".to_string(), json!(2)); // Listening
     activity.insert("details".to_string(), json!(data.name));
     activity.insert("state".to_string(), json!(data.artists));
@@ -288,6 +289,7 @@ struct PresenceState {
     anchor_end: Option<i64>,
     pause_checker: i32,
     paused: bool,
+    last_sample_ms: Option<i64>,
 }
 
 impl PresenceState {
@@ -298,12 +300,18 @@ impl PresenceState {
             anchor_end: None,
             pause_checker: 0,
             paused: false,
+            last_sample_ms: None,
         }
     }
 
-    fn compute_anchors(data: &MusicData) -> (i64, i64) {
-        let start = now_ms() - (data.times.music_now * 1000.0) as i64;
-        let end = start + (data.times.music_max * 1000.0) as i64;
+    fn compute_anchors(data: &MusicData, now: i64) -> (i64, i64) {
+        let max_secs = data.times.music_max.max(0.0);
+        let mut now_secs = data.times.music_now.max(0.0);
+        if max_secs > 0.0 && now_secs > max_secs {
+            now_secs = max_secs;
+        }
+        let start = now - (now_secs * 1000.0) as i64;
+        let end = start + (max_secs * 1000.0) as i64;
         (start, end)
     }
 
@@ -317,6 +325,7 @@ impl PresenceState {
         if data.name.is_empty() {
             return None;
         }
+        let current_time = now_ms();
 
         let is_initial = self.old.is_none();
         let old_name = self
@@ -340,11 +349,12 @@ impl PresenceState {
                 > 1.5;
 
         if track_changed {
-            let (start, end) = Self::compute_anchors(&data);
+            let (start, end) = Self::compute_anchors(&data, current_time);
             self.anchor_start = Some(start);
             self.anchor_end = Some(end);
             self.pause_checker = 0;
             self.paused = false;
+            self.last_sample_ms = Some(current_time);
             log_dev(
                 is_dev,
                 format!(
@@ -403,6 +413,7 @@ impl PresenceState {
                         self.paused = true;
                         self.anchor_start = None;
                         self.anchor_end = None;
+                        self.last_sample_ms = None;
                         self.old = Some(data.clone());
                         return Some(build_activity(
                             &data,
@@ -412,6 +423,7 @@ impl PresenceState {
                             None,
                         ));
                     }
+                    self.last_sample_ms = None;
                     self.old = Some(data);
                 }
                 return None;
@@ -419,7 +431,7 @@ impl PresenceState {
 
             self.pause_checker = 0;
             if self.paused || self.anchor_start.is_none() {
-                let (start, end) = Self::compute_anchors(&data);
+                let (start, end) = Self::compute_anchors(&data, current_time);
                 self.anchor_start = Some(start);
                 self.anchor_end = Some(end);
                 log_dev(
@@ -429,8 +441,25 @@ impl PresenceState {
                         start, data.times.music_max
                     ),
                 );
+            } else if let Some(last_sample) = self.last_sample_ms {
+                let elapsed_secs = (current_time - last_sample) as f64 / 1000.0;
+                let delta_secs = data.times.music_now - old_now;
+                let discontinuity = (delta_secs - elapsed_secs).abs() > 2.5;
+                if discontinuity && data.times.music_now >= 0.0 && data.times.music_max > 0.0 {
+                    let (start, end) = Self::compute_anchors(&data, current_time);
+                    self.anchor_start = Some(start);
+                    self.anchor_end = Some(end);
+                    log_dev(
+                        is_dev,
+                        format!(
+                            "Anchor corrected (discontinuity): start={}, duration={}s",
+                            start, data.times.music_max
+                        ),
+                    );
+                }
             }
             self.paused = false;
+            self.last_sample_ms = Some(current_time);
             let anchors = self.anchor_start.zip(self.anchor_end);
             let activity = build_activity(&data, show_music_button, show_ad_button, false, anchors);
             self.old = Some(data);
@@ -439,6 +468,7 @@ impl PresenceState {
 
         self.paused = false;
         self.pause_checker = 0;
+        self.last_sample_ms = Some(current_time);
         log_dev(is_dev, "Music Changed");
         let anchors = self.anchor_start.zip(self.anchor_end);
         let activity = build_activity(&data, show_music_button, show_ad_button, false, anchors);
@@ -631,6 +661,7 @@ mod tests {
             Some((1000, 201000)),
         );
         assert_eq!(activity["type"], 2);
+        assert_eq!(activity["name"], "Song");
         assert_eq!(activity["details"], "Song");
         assert_eq!(activity["state"], "Artist");
         assert_eq!(
@@ -861,6 +892,29 @@ mod tests {
             .unwrap();
         assert_eq!(state.anchor_start, Some(start));
         assert_eq!(state.anchor_end, Some(start + 250_000));
+    }
+
+    #[test]
+    fn corrects_anchor_after_discontinuity() {
+        let mut state = PresenceState::new();
+        let initial = state
+            .handle_music(
+                sample_data("Song", "Artist", 1429.0, 200.0),
+                true,
+                true,
+                false,
+            )
+            .expect("initial activity");
+        let first_start = state.anchor_start.unwrap();
+        assert!(initial.get("timestamps").is_some());
+
+        let corrected = state
+            .handle_music(sample_data("Song", "Artist", 1.0, 200.0), true, true, false)
+            .expect("corrected activity");
+        let new_start = state.anchor_start.unwrap();
+        assert!(new_start > first_start + 100_000);
+        assert_eq!(state.anchor_end.unwrap() - new_start, 200_000);
+        assert!(corrected.get("timestamps").is_some());
     }
 
     #[test]

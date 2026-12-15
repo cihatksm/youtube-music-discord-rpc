@@ -28,6 +28,17 @@ window.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    const getMainMediaElement = () => {
+        try {
+            return document.querySelector('video.html5-main-video') ||
+                document.querySelector('#movie_player video') ||
+                document.querySelector('video') ||
+                document.querySelector('audio') || null;
+        } catch (e) {
+            return null;
+        }
+    };
+
     function getMusicDetails() {
         const musicBar = document.getElementsByTagName('ytmusic-player-bar')[0];
         if (!musicBar) return null;
@@ -159,13 +170,14 @@ window.addEventListener('DOMContentLoaded', () => {
 
         const imageUrl = findImageSrc();
 
-        // Times: prefer progress slider attributes, fallback to parsing time-info text like "0:26 / 3:03"
-        let musicMin = progressBarAttr('aria-valuemin') || progressBarAttr('aria-min') || 0;
-        let musicMax = progressBarAttr('aria-valuemax') || progressBarAttr('aria-max') || 0;
-        let musicNow = progressBarAttr('aria-valuenow') || progressBarAttr('aria-now') || 0;
+        // Times: the HTML5 media element is the source of truth when available.
+        // Slider/time-info values are only a fallback for mweb or before metadata loads.
+        let musicMin = 0;
+        let musicMax = Number(progressBarAttr('aria-valuemax') || progressBarAttr('aria-max') || 0) || 0;
+        let musicNow = Number(progressBarAttr('aria-valuenow') || progressBarAttr('aria-now') || 0) || 0;
 
         const timeInfoText = musicBar.querySelector('.time-info')?.innerText || musicBar.querySelector('#hover-time-info')?.innerText || '';
-        if ((!musicNow || Number(musicNow) === 0) && timeInfoText && timeInfoText.includes('/')) {
+        if ((!musicNow || musicNow <= 0) && timeInfoText && timeInfoText.includes('/')) {
             const [nowStr, totalStr] = timeInfoText.split('/').map(s => s.trim());
             const toSeconds = (str) => {
                 const parts = str.split(':').map(Number);
@@ -173,10 +185,28 @@ window.addEventListener('DOMContentLoaded', () => {
                 if (parts.length === 3) return parts[0] * 3600 + (parts[1] || 0) * 60 + (parts[2] || 0);
                 return Number(str) || 0;
             };
-            musicNow = toSeconds(nowStr);
-            musicMax = toSeconds(totalStr);
-            musicMin = 0;
+            const parsedNow = toSeconds(nowStr);
+            const parsedMax = toSeconds(totalStr);
+            if (Number.isFinite(parsedNow) && parsedNow >= 0) musicNow = parsedNow;
+            if (Number.isFinite(parsedMax) && parsedMax > 0) musicMax = parsedMax;
         }
+
+        const media = getMainMediaElement();
+        if (media) {
+            const mediaReady = media.readyState > 0 || (Number.isFinite(media.currentTime) && media.currentTime > 0);
+            if (mediaReady && Number.isFinite(media.currentTime) && media.currentTime >= 0) {
+                musicNow = Math.floor(media.currentTime);
+            }
+            if (mediaReady && Number.isFinite(media.duration) && media.duration > 0) {
+                musicMax = Math.round(media.duration);
+            }
+        }
+
+        if (!Number.isFinite(musicNow) || musicNow < 0) musicNow = 0;
+        if (!Number.isFinite(musicMax) || musicMax < 0) musicMax = 0;
+        musicNow = Math.floor(musicNow);
+        if (musicMax > 0) musicMax = Math.round(musicMax);
+        if (musicMax > 0 && musicNow > musicMax) musicNow = musicMax;
 
         // Try to resolve a canonical song URL from the player DOM
         const findSongUrl = () => {
@@ -301,10 +331,7 @@ window.addEventListener('DOMContentLoaded', () => {
         // Read actual playback state from the HTML5 media element (language-independent)
         const readPlaybackState = () => {
             try {
-                const media = document.querySelector('video.html5-main-video') ||
-                    document.querySelector('#movie_player video') ||
-                    document.querySelector('video') ||
-                    document.querySelector('audio');
+                const media = getMainMediaElement();
                 if (media) {
                     return !media.paused && !media.ended;
                 }
@@ -429,17 +456,18 @@ window.addEventListener('DOMContentLoaded', () => {
             const updateFromAudio = (force = false) => {
                 const base = getMusicDetails();
                 if (!base || !base.name) return;
+                const mediaEl = getMainMediaElement() || media;
                 base.times = base.times || {};
-                if (Number.isFinite(media.currentTime)) {
-                    base.times.musicNow = Math.floor(media.currentTime || base.times.musicNow || 0);
-                }
-                if (Number.isFinite(media.duration) && media.duration > 0) {
-                    const currentMax = Number(base.times.musicMax) || 0;
-                    const mediaMax = Math.round(media.duration);
-                    // Avoid alternating the duration between the media element and the
-                    // player bar slider due to rounding differences.
-                    if (!currentMax || Math.abs(currentMax - mediaMax) > 2) {
-                        base.times.musicMax = mediaMax;
+                const mediaReady = mediaEl && (mediaEl.readyState > 0 || (Number.isFinite(mediaEl.currentTime) && mediaEl.currentTime > 0));
+                if (mediaReady) {
+                    if (Number.isFinite(mediaEl.currentTime) && mediaEl.currentTime >= 0) {
+                        base.times.musicNow = Math.floor(mediaEl.currentTime);
+                    }
+                    if (Number.isFinite(mediaEl.duration) && mediaEl.duration > 0) {
+                        base.times.musicMax = Math.round(mediaEl.duration);
+                    }
+                    if (base.times.musicMax > 0 && base.times.musicNow > base.times.musicMax) {
+                        base.times.musicNow = base.times.musicMax;
                     }
                 }
                 sendIfChanged(base, force);
