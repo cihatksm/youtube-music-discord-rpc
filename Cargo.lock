@@ -3581,7 +3581,7 @@ dependencies = [
 
 [[package]]
 name = "ytmusic-discord-rpc"
-version = "0.2.6"
+version = "1.0.0"
 dependencies = [
  "base64",
  "global-hotkey",
