@@ -37,7 +37,7 @@ This project is developed under the auspices of [cihatksm.com](https://cihatksm.
 - Windows taskbar thumbnail buttons (previous / play-pause / next)
 - Global shortcut `Ctrl+Shift+M` to show the main window
 - Playing track pause detection
-- Automatic update check via GitLab Releases
+- Automatic update check via GitHub and GitLab Releases
 - Very low system resource usage
 
 ## 📋 Requirements
@@ -48,7 +48,7 @@ This project is developed under the auspices of [cihatksm.com](https://cihatksm.
 
 ## ⚙️ Installation
 
-1. Download the latest version from the [Releases](https://gitlab.com/CihatKsm/youtube-music-discord-rpc/-/releases) page
+1. Download the latest version from the [GitHub Releases](https://github.com/cihatksm/youtube-music-discord-rpc/releases) or [GitLab Releases](https://gitlab.com/CihatKsm/youtube-music-discord-rpc/-/releases) page
 2. Run the downloaded file
 3. Open Discord
 4. Use the bundled YouTube Music window to play music
