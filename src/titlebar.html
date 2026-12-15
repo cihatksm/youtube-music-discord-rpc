@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YouTube Music</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0a0a0a;
+    color: #e8e8e8;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: default;
+  }
+  .bar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    height: 100%;
+    padding: 0 0 0 12px;
+    background: #0a0a0a;
+    border-bottom: 1px solid #1f1f1f;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+    padding-right: 4px;
+  }
+  .logo {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+  }
+  .logo img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+  }
+  .app-name {
+    font-weight: 600;
+    font-size: 12.5px;
+    letter-spacing: 0.1px;
+    color: #e8e8e8;
+    white-space: nowrap;
+  }
+  .version {
+    font-size: 11px;
+    color: #7a7a7a;
+    white-space: nowrap;
+  }
+  .now {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    max-width: min(520px, 46vw);
+    flex: 0 1 auto;
+    padding: 4px 12px 4px 5px;
+    border-radius: 8px;
+    background: #141414;
+    border: 1px solid #242424;
+  }
+  .now.has-song {
+    display: flex;
+  }
+  .thumb {
+    width: 28px;
+    height: 28px;
+    border-radius: 4px;
+    flex: 0 0 auto;
+    overflow: hidden;
+    background: #202020;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #8a8a8a;
+  }
+  .thumb svg { width: 15px; height: 15px; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: none; }
+  .thumb.has-image img { display: block; }
+  .thumb.has-image svg { display: none; }
+  .meta {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1px;
+    line-height: 1.2;
+  }
+  .title-row {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+  .eq {
+    display: none;
+    align-items: flex-end;
+    gap: 2px;
+    height: 11px;
+    margin-right: 6px;
+    flex: 0 0 auto;
+  }
+  .now.playing .eq { display: inline-flex; }
+  .eq i {
+    display: block;
+    width: 2px;
+    height: 4px;
+    border-radius: 1px;
+    background: #cfcfcf;
+    animation: eq-bounce 0.9s ease-in-out infinite;
+  }
+  .eq i:nth-child(2) { animation-delay: -0.3s; }
+  .eq i:nth-child(3) { animation-delay: -0.6s; }
+  @keyframes eq-bounce {
+    0%, 100% { height: 3px; }
+    50% { height: 11px; }
+  }
+  .title {
+    font-weight: 600;
+    font-size: 12.5px;
+    color: #f0f0f0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .artist {
+    font-size: 11px;
+    color: #9a9a9a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .spacer { flex: 1 1 auto; min-width: 8px; }
+  .controls, .win {
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+  }
+  .controls { display: none; gap: 2px; margin-right: 4px; }
+  .controls.visible { display: flex; }
+  .win {
+    gap: 2px;
+    height: 100%;
+    padding: 0 8px 0 6px;
+    margin-left: 2px;
+    border-left: 1px solid #1f1f1f;
+  }
+  button {
+    appearance: none;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: #b3b3b3;
+    width: 32px;
+    height: 30px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  button:hover { background: #1f1f1f; color: #ffffff; }
+  button:active { background: #2a2a2a; }
+  button svg { width: 16px; height: 16px; display: block; }
+  .settings-btn {
+    width: 32px;
+    height: 28px;
+    margin-right: 4px;
+  }
+  .widget-btn.active { background: #262626; color: #ffffff; }
+  .win button {
+    width: 32px;
+    height: 28px;
+    color: #b3b3b3;
+  }
+  .win button svg { width: 15px; height: 15px; }
+  #playPause .icon-play { display: block; }
+  #playPause .icon-pause { display: none; }
+  #playPause.is-playing .icon-play { display: none; }
+  #playPause.is-playing .icon-pause { display: block; }
+  #max .icon-restore { display: none; }
+  body.maximized #max .icon-max { display: none; }
+  body.maximized #max .icon-restore { display: block; }
+  .progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: #141414;
+    pointer-events: none;
+  }
+  .progress-fill {
+    width: 0%;
+    height: 100%;
+    background: #cfcfcf;
+  }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <img src="{{LOGO_DATA_URI}}" alt="">
+      </div>
+      <span class="app-name">YouTube Music</span>
+      <span class="version">v{{VERSION}}</span>
+    </div>
+
+    <div class="now" id="now">
+      <div class="thumb" id="thumbWrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
+        </svg>
+        <img id="thumb" alt="">
+      </div>
+      <div class="meta">
+        <div class="title-row">
+          <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="title" id="title"></span>
+        </div>
+        <span class="artist" id="artist" style="display:none"></span>
+      </div>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div class="controls" id="controls">
+      <button id="prev" title="Previous track" aria-label="Previous track">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6V5zm3.5 7L18 5v14l-8.5-7z"/></svg>
+      </button>
+      <button id="playPause" title="Play / Pause" aria-label="Play or pause">
+        <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        <svg class="icon-pause" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7V5zm6 0h4v14h-4V5z"/></svg>
+      </button>
+      <button id="next" title="Next track" aria-label="Next track">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2V5zM6 5l8.5 7L6 19V5z"/></svg>
+      </button>
+    </div>
+
+    <button id="widgetToggle" class="widget-btn" title="Floating widget" aria-label="Floating widget">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+        <rect x="3" y="5" width="18" height="14" rx="2"/>
+        <rect x="12.5" y="11.5" width="6.5" height="4.5" rx="1" fill="currentColor" stroke="none"/>
+      </svg>
+    </button>
+
+    <button id="settings" class="settings-btn" title="Settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+      </svg>
+    </button>
+
+    <div class="win">
+      <button id="min" title="Minimize" aria-label="Minimize">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12h14"/></svg>
+      </button>
+      <button id="max" title="Maximize / Restore" aria-label="Maximize or restore">
+        <svg class="icon-max" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="5" width="14" height="14" rx="1"/></svg>
+        <svg class="icon-restore" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="8" width="11" height="11" rx="1"/><path d="M8 8V5h11v11h-3"/></svg>
+      </button>
+      <button id="close" class="close" title="Close to tray" aria-label="Close to tray">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <div class="progress"><div class="progress-fill" id="progressFill"></div></div>
+  </div>
+
+  <script>
+    (function () {
+      const post = (action, extra) => {
+        try {
+          if (window.ipc && typeof window.ipc.postMessage === 'function') {
+            window.ipc.postMessage(JSON.stringify(Object.assign({ action }, extra || {})));
+          }
+        } catch (e) {}
+      };
+
+      const els = {
+        now: document.getElementById('now'),
+        thumbWrap: document.getElementById('thumbWrap'),
+        thumb: document.getElementById('thumb'),
+        title: document.getElementById('title'),
+        artist: document.getElementById('artist'),
+        progress: document.getElementById('progressFill'),
+        controls: document.getElementById('controls'),
+        playPause: document.getElementById('playPause'),
+        prev: document.getElementById('prev'),
+        next: document.getElementById('next'),
+        widgetToggle: document.getElementById('widgetToggle'),
+        settings: document.getElementById('settings'),
+        min: document.getElementById('min'),
+        max: document.getElementById('max'),
+        close: document.getElementById('close')
+      };
+
+      const I18N = {
+        en: {
+          prev: 'Previous track',
+          playPause: 'Play / Pause',
+          next: 'Next track',
+          widget: 'Floating widget',
+          settings: 'Settings',
+          minimize: 'Minimize',
+          maximize: 'Maximize / Restore',
+          close: 'Close'
+        },
+        tr: {
+          prev: 'Önceki parça',
+          playPause: 'Oynat / Duraklat',
+          next: 'Sonraki parça',
+          widget: 'Yüzen widget',
+          settings: 'Ayarlar',
+          minimize: 'Küçült',
+          maximize: 'Ekranı büyüt / geri yükle',
+          close: 'Kapat'
+        }
+      };
+
+      window.setWidgetActive = function (active) {
+        els.widgetToggle.classList.toggle('active', !!active);
+      };
+
+      function setLabel(el, text) {
+        el.title = text;
+        el.setAttribute('aria-label', text);
+      }
+
+      window.setLanguage = function (lang) {
+        const code = I18N[lang] ? lang : 'en';
+        const t = I18N[code];
+        document.documentElement.lang = code;
+        setLabel(els.prev, t.prev);
+        setLabel(els.playPause, t.playPause);
+        setLabel(els.next, t.next);
+        setLabel(els.widgetToggle, t.widget);
+        setLabel(els.settings, t.settings);
+        setLabel(els.min, t.minimize);
+        setLabel(els.max, t.maximize);
+        setLabel(els.close, t.close);
+      };
+
+      const state = {
+        name: '',
+        artists: '',
+        imageUrl: '',
+        isPaused: false,
+        progressPct: 0
+      };
+
+      function render() {
+        const hasSong = !!state.name;
+        els.title.textContent = hasSong ? state.name : '';
+        els.title.setAttribute('title', hasSong ? state.name : '');
+        els.artist.textContent = hasSong ? state.artists : '';
+        els.artist.style.display = hasSong && state.artists ? '' : 'none';
+        els.now.classList.toggle('has-song', hasSong);
+        els.now.classList.toggle('playing', hasSong && !state.isPaused);
+        els.now.classList.toggle('paused', hasSong && state.isPaused);
+        els.controls.classList.toggle('visible', hasSong);
+        els.playPause.classList.toggle('is-playing', hasSong && !state.isPaused);
+
+        if (hasSong && state.imageUrl) {
+          if (els.thumb.getAttribute('src') !== state.imageUrl) {
+            els.thumb.setAttribute('src', state.imageUrl);
+          }
+          els.thumbWrap.classList.add('has-image');
+        } else {
+          els.thumb.removeAttribute('src');
+          els.thumbWrap.classList.remove('has-image');
+        }
+
+        els.progress.style.transition = hasSong && !state.isPaused ? 'width 1.4s linear' : 'none';
+        els.progress.style.width = state.progressPct + '%';
+      }
+
+      window.updateNowPlaying = function (data) {
+        if (!data) return;
+        const previousSong = state.name + '|' + state.artists;
+        state.name = data.name || '';
+        state.artists = data.artists || '';
+        const currentSong = state.name + '|' + state.artists;
+        if (data.imageUrl !== undefined) {
+          state.imageUrl = data.imageUrl || '';
+        } else if (previousSong !== currentSong) {
+          state.imageUrl = '';
+        }
+        state.isPaused = !!data.isPaused;
+        const max = Number(data.musicMax) || 0;
+        const now = Number(data.musicNow) || 0;
+        state.progressPct = max > 0 ? Math.max(0, Math.min(100, (now / max) * 100)) : 0;
+        render();
+      };
+
+      window.setMaximized = function (maximized) {
+        document.body.classList.toggle('maximized', !!maximized);
+      };
+
+      els.thumb.addEventListener('error', function () {
+        els.thumbWrap.classList.remove('has-image');
+      });
+
+      document.addEventListener('mousedown', function (event) {
+        if (event.button !== 0) return;
+        if (event.target.closest('button')) return;
+        if (event.detail >= 2) {
+          post('maximize');
+          return;
+        }
+        post('drag');
+      });
+
+      els.prev.addEventListener('click', function () {
+        if (state.name) post('prev');
+      });
+      els.playPause.addEventListener('click', function () {
+        if (!state.name) return;
+        state.isPaused = !state.isPaused;
+        render();
+        post('play_pause');
+      });
+      els.next.addEventListener('click', function () {
+        if (state.name) post('next');
+      });
+      els.widgetToggle.addEventListener('click', function () { post('widget_toggle'); });
+      els.settings.addEventListener('click', function () { post('settings'); });
+      els.min.addEventListener('click', function () { post('minimize'); });
+      els.max.addEventListener('click', function () { post('maximize'); });
+      els.close.addEventListener('click', function () { post('close'); });
+
+      render();
+      post('ui_ready');
+    })();
+  </script>
+</body>
+</html>
