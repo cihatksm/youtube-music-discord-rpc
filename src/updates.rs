@@ -13,6 +13,21 @@ pub struct UpdateInfo {
     pub url: String,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConnectionProblem {
+    Offline,
+    ServiceUnavailable,
+}
+
+impl ConnectionProblem {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Offline => "offline",
+            Self::ServiceUnavailable => "service",
+        }
+    }
+}
+
 fn parse_version(value: &str) -> Option<Vec<u32>> {
     let trimmed = value.trim().trim_start_matches(['v', 'V']);
     if trimmed.is_empty() {
@@ -177,6 +192,47 @@ fn gitlab_latest(agent: &ureq::Agent) -> Result<Option<UpdateInfo>, String> {
     Ok(parse_gitlab_releases(&text))
 }
 
+fn probe_tcp(host: &str, port: u16, timeout: Duration) -> bool {
+    use std::net::{TcpStream, ToSocketAddrs};
+    let Ok(addresses) = (host, port).to_socket_addrs() else {
+        return false;
+    };
+    for address in addresses.take(3) {
+        if TcpStream::connect_timeout(&address, timeout).is_ok() {
+            return true;
+        }
+    }
+    false
+}
+
+pub fn check_internet_connection() -> Result<(), ConnectionProblem> {
+    #[cfg(debug_assertions)]
+    {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        static SIMULATED_ONCE: AtomicBool = AtomicBool::new(false);
+        if std::env::var("YTM_SIMULATE_OFFLINE").ok().as_deref() == Some("1") {
+            return Err(ConnectionProblem::Offline);
+        }
+        if std::env::var("YTM_SIMULATE_SERVICE_DOWN").ok().as_deref() == Some("1") {
+            return Err(ConnectionProblem::ServiceUnavailable);
+        }
+        if std::env::var("YTM_SIMULATE_OFFLINE_ONCE").ok().as_deref() == Some("1")
+            && !SIMULATED_ONCE.swap(true, Ordering::SeqCst)
+        {
+            return Err(ConnectionProblem::Offline);
+        }
+    }
+
+    let timeout = Duration::from_secs(4);
+    if probe_tcp("music.youtube.com", 443, timeout) {
+        return Ok(());
+    }
+    if probe_tcp("www.google.com", 443, timeout) {
+        return Err(ConnectionProblem::ServiceUnavailable);
+    }
+    Err(ConnectionProblem::Offline)
+}
+
 pub fn check_for_update() -> Result<Option<UpdateInfo>, String> {
     let agent = agent();
     let results = [github_latest(&agent), gitlab_latest(&agent)];
@@ -258,6 +314,12 @@ pub fn launch_installer(path: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn maps_connection_problems_to_ui_keys() {
+        assert_eq!(ConnectionProblem::Offline.as_str(), "offline");
+        assert_eq!(ConnectionProblem::ServiceUnavailable.as_str(), "service");
+    }
 
     #[test]
     fn compares_versions() {
