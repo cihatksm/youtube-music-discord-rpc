@@ -22,7 +22,7 @@ pub fn tr(lang: &str, key: &str) -> &'static str {
         (true, "tray_shortcut_main") => "Ana Pencere: Ctrl+Shift+M",
 
         (false, "tray_show_music") => "Show Youtube Music Button",
-        (true, "tray_show_music") => "YouTube Music Butonunu Göster",
+        (true, "tray_show_music") => "Youtube Music Butonunu Göster",
 
         (false, "tray_show_ad") => "Show Ad Button",
         (true, "tray_show_ad") => "Reklam Butonunu Göster",
@@ -66,11 +66,11 @@ pub fn tr(lang: &str, key: &str) -> &'static str {
         (false, "tray_exit") => "Exit",
         (true, "tray_exit") => "Çıkış",
 
-        (false, "tray_tooltip") => "YouTube Music Discord RPC - Running",
-        (true, "tray_tooltip") => "YouTube Music Discord RPC - Çalışıyor",
+        (false, "tray_tooltip") => "Youtube Music - Running",
+        (true, "tray_tooltip") => "Youtube Music - Çalışıyor",
 
-        (false, "dialog_playing_title") => "YouTube Music Playing",
-        (true, "dialog_playing_title") => "YouTube Music Çalıyor",
+        (false, "dialog_playing_title") => "Youtube Music Playing",
+        (true, "dialog_playing_title") => "Youtube Music Çalıyor",
 
         (false, "dialog_playing_message") => {
             "Music is currently playing. Are you sure you want to exit the application?"

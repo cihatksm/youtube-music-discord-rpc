@@ -246,6 +246,8 @@ pub struct Config {
     pub mono_audio: bool,
     #[serde(rename = "audioNormalization", default)]
     pub audio_normalization: bool,
+    #[serde(rename = "discordEnabled", default = "default_true")]
+    pub discord_enabled: bool,
     #[serde(rename = "discordHidePaused", default)]
     pub discord_hide_paused: bool,
     #[serde(rename = "discordShowProgress", default = "default_true")]
@@ -283,6 +285,7 @@ impl Default for Config {
             volume_boost: 1.0,
             mono_audio: false,
             audio_normalization: false,
+            discord_enabled: true,
             discord_hide_paused: false,
             discord_show_progress: true,
             discord_music_button_paused: false,
@@ -320,6 +323,7 @@ mod tests {
         assert_eq!(cfg.volume_boost, 1.0);
         assert!(!cfg.mono_audio);
         assert!(!cfg.audio_normalization);
+        assert!(cfg.discord_enabled);
         assert!(!cfg.discord_hide_paused);
         assert!(cfg.discord_show_progress);
         assert!(!cfg.discord_music_button_paused);
@@ -386,6 +390,7 @@ mod tests {
             volume_boost: 1.5,
             mono_audio: true,
             audio_normalization: true,
+            discord_enabled: false,
             discord_hide_paused: true,
             discord_show_progress: false,
             discord_music_button_paused: true,
@@ -413,6 +418,7 @@ mod tests {
         assert_eq!(value["volumeBoost"], 1.5);
         assert_eq!(value["monoAudio"], true);
         assert_eq!(value["audioNormalization"], true);
+        assert_eq!(value["discordEnabled"], false);
         assert_eq!(value["discordHidePaused"], true);
         assert_eq!(value["discordShowProgress"], false);
         assert_eq!(value["discordMusicButtonPaused"], true);

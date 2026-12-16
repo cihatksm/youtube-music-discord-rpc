@@ -683,6 +683,17 @@
         </div>
         <div class="row toggle-row">
           <div class="row-label">
+            <div class="row-title" id="presenceEnabledLabel">Enable Discord presence</div>
+            <div class="hint" id="presenceEnabledHint">Share the song you are listening to on Discord. Turn off to hide your activity completely.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="discordEnabled">
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="divider"></div>
+        <div class="row toggle-row">
+          <div class="row-label">
             <div class="row-title" id="musicBtnLabel">Show YouTube Music button</div>
             <div class="hint" id="musicBtnHint">Adds a clickable link to the current track.</div>
           </div>
@@ -843,7 +854,7 @@
         <div class="row update-row">
           <div class="row-label">
             <div class="row-title" id="updatesLabel">Application updates</div>
-            <div class="hint" id="updatesVersion">Current version: 1.0.7</div>
+            <div class="hint" id="updatesVersion">Current version: 1.0.8</div>
           </div>
           <button class="action-btn" id="checkUpdatesBtn" type="button">Check for updates</button>
         </div>
@@ -888,7 +899,7 @@
       <div class="update-versions">
         <div class="version-box">
           <span class="version-label" id="updateCurrentLabel">Current version</span>
-          <span class="version-value" id="updateCurrentValue">1.0.7</span>
+          <span class="version-value" id="updateCurrentValue">1.0.8</span>
         </div>
         <div class="version-arrow" aria-hidden="true">→</div>
         <div class="version-box">
@@ -936,6 +947,8 @@
           hotkeysHint: 'Ctrl+Alt+Space: Play/Pause · Ctrl+Alt+Left/Right: Previous/Next',
           presenceTitle: 'Discord presence',
           presenceDesc: 'Choose how your Discord activity card looks and behaves.',
+          presenceEnabledLabel: 'Enable Discord presence',
+          presenceEnabledHint: 'Share the song you are listening to on Discord. Turn off to hide your activity completely.',
           musicBtnLabel: 'Show YouTube Music button',
           musicBtnHint: 'Adds a clickable link to the current track.',
           adBtnLabel: 'Show ad / support button',
@@ -1025,6 +1038,8 @@
           hotkeysHint: 'Ctrl+Alt+Space: Oynat/Duraklat · Ctrl+Alt+Sol/Sağ: Önceki/Sonraki',
           presenceTitle: 'Discord görünümü',
           presenceDesc: 'Discord etkinlik kartınızın nasıl görüneceğini ve davranacağını seçin.',
+          presenceEnabledLabel: 'Discord görünümünü etkinleştir',
+          presenceEnabledHint: 'Dinlediğiniz şarkıyı Discord\'da paylaşır. Kapatıldığında etkinliğiniz tamamen gizlenir.',
           musicBtnLabel: 'YouTube Music butonunu göster',
           musicBtnHint: 'Çalan şarkıya tıklanabilir bir bağlantı ekler.',
           adBtnLabel: 'Reklam / destek butonunu göster',
@@ -1123,6 +1138,9 @@
         globalHotkeysEnabled: document.getElementById('globalHotkeysEnabled'),
         presenceTitle: document.getElementById('presenceTitle'),
         presenceDesc: document.getElementById('presenceDesc'),
+        presenceEnabledLabel: document.getElementById('presenceEnabledLabel'),
+        presenceEnabledHint: document.getElementById('presenceEnabledHint'),
+        discordEnabled: document.getElementById('discordEnabled'),
         musicBtnLabel: document.getElementById('musicBtnLabel'),
         musicBtnHint: document.getElementById('musicBtnHint'),
         adBtnLabel: document.getElementById('adBtnLabel'),
@@ -1215,6 +1233,7 @@
         launchAtStartup: false,
         notificationsEnabled: true,
         globalHotkeysEnabled: false,
+        discordEnabled: true,
         discordHidePaused: false,
         discordShowProgress: true,
         discordMusicButtonPaused: false,
@@ -1245,6 +1264,7 @@
           launchAtStartup: settings.launchAtStartup,
           notificationsEnabled: settings.notificationsEnabled,
           globalHotkeysEnabled: settings.globalHotkeysEnabled,
+          discordEnabled: settings.discordEnabled,
           discordHidePaused: settings.discordHidePaused,
           discordShowProgress: settings.discordShowProgress,
           discordMusicButtonPaused: settings.discordMusicButtonPaused,
@@ -1272,6 +1292,7 @@
         settings.launchAtStartup = !!settings.launchAtStartup;
         settings.notificationsEnabled = !!settings.notificationsEnabled;
         settings.globalHotkeysEnabled = !!settings.globalHotkeysEnabled;
+        settings.discordEnabled = !!settings.discordEnabled;
         settings.discordHidePaused = !!settings.discordHidePaused;
         settings.discordShowProgress = !!settings.discordShowProgress;
         settings.discordMusicButtonPaused = !!settings.discordMusicButtonPaused;
@@ -1433,6 +1454,8 @@
         els.hotkeysHint.textContent = t.hotkeysHint;
         els.presenceTitle.textContent = t.presenceTitle;
         els.presenceDesc.textContent = t.presenceDesc;
+        els.presenceEnabledLabel.textContent = t.presenceEnabledLabel;
+        els.presenceEnabledHint.textContent = t.presenceEnabledHint;
         els.musicBtnLabel.textContent = t.musicBtnLabel;
         els.musicBtnHint.textContent = t.musicBtnHint;
         els.adBtnLabel.textContent = t.adBtnLabel;
@@ -1493,6 +1516,7 @@
         if (closeRadio) closeRadio.checked = true;
         const minRadio = document.querySelector('input[name="minimizeAction"][value="' + settings.minimizeAction + '"]');
         if (minRadio) minRadio.checked = true;
+        els.discordEnabled.checked = settings.discordEnabled;
         els.showMusic.checked = settings.showMusicButton;
         els.showAd.checked = settings.showAdButton;
         els.widgetVisible.checked = settings.widgetVisible;
@@ -1573,6 +1597,7 @@
         });
       }
 
+      bindToggle(els.discordEnabled, 'discordEnabled');
       bindToggle(els.showMusic, 'showMusicButton');
       bindToggle(els.showAd, 'showAdButton');
       bindToggle(els.widgetVisible, 'widgetVisible');

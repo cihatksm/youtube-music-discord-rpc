@@ -1,4 +1,4 @@
-# YouTube Music Discord RPC
+# Youtube Music
 
 This project is an application that displays your currently playing tracks from YouTube Music as "Now Playing" on Discord. It is written in Rust using a native WebView (WebView2 on Windows) instead of Electron.
 
@@ -80,7 +80,7 @@ cargo build --release
 makensis installer.nsi
 ```
 
-The generated setup file is written to `out/Youtube Music Discord RPC-v<version>-Setup.exe`.
+The generated setup file is written to `out/Youtube Music-v<version>-Setup.exe`.
 
 ## 🔐 Code Signing
 

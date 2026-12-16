@@ -1,5 +1,7 @@
 pub const APP_AUMID: &str = "com.cihatksm.youtube-music-discord-rpc";
-const RUN_VALUE_NAME: &str = "YouTube Music Discord RPC";
+const APP_DISPLAY_NAME: &str = "Youtube Music";
+const RUN_VALUE_NAME: &str = "Youtube Music";
+const LEGACY_RUN_VALUE_NAME: &str = "YouTube Music Discord RPC";
 
 #[cfg(windows)]
 fn hidden_command(program: &str) -> std::process::Command {
@@ -25,6 +27,7 @@ pub fn set_launch_at_startup(enabled: bool) {
     #[cfg(windows)]
     {
         let key = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+        run_reg(&["delete", key, "/v", LEGACY_RUN_VALUE_NAME, "/f"]);
         if enabled {
             if let Ok(exe) = std::env::current_exe() {
                 let value = format!("\"{}\" --minimized", exe.display());
@@ -134,7 +137,7 @@ pub fn ensure_aumid_registered() {
             "/t",
             "REG_SZ",
             "/d",
-            "YouTube Music Discord RPC",
+            APP_DISPLAY_NAME,
             "/f",
         ]);
         let icon = app_icon_file().unwrap_or_else(|| std::env::current_exe().unwrap_or_default());
@@ -348,7 +351,7 @@ fn brand_webview_audio_sessions_once(display_name: &[u16], icon_path: &[u16]) {
 pub fn start_audio_session_branding() {
     #[cfg(windows)]
     {
-        let display_name: Vec<u16> = "YouTube Music Discord RPC\0".encode_utf16().collect();
+        let display_name: Vec<u16> = format!("{APP_DISPLAY_NAME}\0").encode_utf16().collect();
         let icon_path: Vec<u16> = app_icon_ico_file()
             .map(|path| {
                 path.to_string_lossy()

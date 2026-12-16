@@ -91,6 +91,8 @@ pub struct SettingsMessage {
     notifications_enabled: Option<bool>,
     #[serde(rename = "globalHotkeysEnabled", default)]
     global_hotkeys_enabled: Option<bool>,
+    #[serde(rename = "discordEnabled", default)]
+    discord_enabled: Option<bool>,
     #[serde(rename = "discordHidePaused", default)]
     discord_hide_paused: Option<bool>,
     #[serde(rename = "discordShowProgress", default)]
@@ -420,7 +422,7 @@ fn sync_tray_now_playing(state: &AppState) {
         tray.open_song_item.set_enabled(true);
         let _ = tray
             ._tray
-            .set_tooltip(Some(format!("YouTube Music Discord RPC - {track}")));
+            .set_tooltip(Some(format!("Youtube Music - {track}")));
     } else {
         tray.now_playing_item
             .set_text(i18n::tr(lang, "tray_now_playing_none"));
@@ -459,6 +461,7 @@ fn settings_payload(config: &Config) -> serde_json::Value {
         "launchAtStartup": config.launch_at_startup,
         "notificationsEnabled": config.notifications_enabled,
         "globalHotkeysEnabled": config.global_hotkeys_enabled,
+        "discordEnabled": config.discord_enabled,
         "discordHidePaused": config.discord_hide_paused,
         "discordShowProgress": config.discord_show_progress,
         "discordMusicButtonPaused": config.discord_music_button_paused,
@@ -1080,6 +1083,9 @@ fn apply_settings_message(state: &mut AppState, message: &SettingsMessage) {
     if let Some(value) = message.global_hotkeys_enabled {
         cfg.global_hotkeys_enabled = value;
     }
+    if let Some(value) = message.discord_enabled {
+        cfg.discord_enabled = value;
+    }
     if let Some(value) = message.discord_hide_paused {
         cfg.discord_hide_paused = value;
     }
@@ -1103,7 +1109,8 @@ fn apply_settings_message(state: &mut AppState, message: &SettingsMessage) {
 
     let buttons_changed =
         cfg.show_music_button != old.show_music_button || cfg.show_ad_button != old.show_ad_button;
-    let discord_changed = cfg.discord_hide_paused != old.discord_hide_paused
+    let discord_changed = cfg.discord_enabled != old.discord_enabled
+        || cfg.discord_hide_paused != old.discord_hide_paused
         || cfg.discord_show_progress != old.discord_show_progress
         || cfg.discord_music_button_paused != old.discord_music_button_paused;
     let language_changed = cfg.language != old.language;
@@ -1586,6 +1593,18 @@ fn handle_titlebar_action(state: &mut AppState, action: &str, control_flow: &mut
         }
         "copy_link" => copy_song_link(state),
         "open_song" => open_song_url(state),
+        "home" => {
+            if state.settings_open {
+                close_settings(state);
+            }
+            if state.equalizer_open {
+                close_equalizer(state);
+            }
+            let _ = state
+                .webview
+                .evaluate_script("window.location.href = 'https://music.youtube.com/';");
+            let _ = state.webview.focus();
+        }
         "prev" => evaluate_music_control(&state.webview, "previous"),
         "play_pause" => evaluate_music_control(&state.webview, "play-pause"),
         "next" => evaluate_music_control(&state.webview, "next"),
@@ -1718,7 +1737,7 @@ fn main() {
     system::start_audio_session_branding();
 
     let mut window_builder = WindowBuilder::new()
-        .with_title("YouTube Music")
+        .with_title("Youtube Music")
         .with_decorations(false)
         .with_visible(!startup_minimized)
         .with_inner_size(PhysicalSize::new(
@@ -1850,7 +1869,7 @@ fn main() {
         .expect("failed to create titlebar webview");
 
     let mut widget_builder = WindowBuilder::new()
-        .with_title("YouTube Music Widget")
+        .with_title("Youtube Music Widget")
         .with_decorations(false)
         .with_resizable(false)
         .with_always_on_top(widget_always_on_top)
