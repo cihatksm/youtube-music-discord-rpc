@@ -16,14 +16,14 @@ use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
 };
 use windows::Win32::UI::Shell::{
-    ITaskbarList3, SetCurrentProcessExplicitAppUserModelID, THB_FLAGS, THB_ICON, THB_TOOLTIP,
-    THBF_ENABLED, THBN_CLICKED, THUMBBUTTON, THUMBBUTTONMASK, TaskbarList,
+    ITaskbarList3, THB_FLAGS, THB_ICON, THB_TOOLTIP, THBF_ENABLED, THBN_CLICKED, THUMBBUTTON,
+    THUMBBUTTONMASK, TaskbarList,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CallWindowProcW, CreateIconIndirect, DefWindowProcW, DestroyIcon, GWLP_WNDPROC, HICON,
     ICONINFO, SetWindowLongPtrW, WNDPROC,
 };
-use windows::core::{BOOL, PCWSTR};
+use windows::core::BOOL;
 
 pub const BUTTON_PREV_ID: u32 = 100;
 pub const BUTTON_PLAY_PAUSE_ID: u32 = 101;
@@ -36,13 +36,6 @@ const ICON_PREV: &[u8] = include_bytes!("../assets/thumbar-prev.png");
 const ICON_PAUSE: &[u8] = include_bytes!("../assets/thumbar-pause.png");
 const ICON_PLAY: &[u8] = include_bytes!("../assets/thumbar-play.png");
 const ICON_NEXT: &[u8] = include_bytes!("../assets/thumbar-next.png");
-
-pub fn init_app_id(app_id: &str) {
-    let wide: Vec<u16> = app_id.encode_utf16().chain(std::iter::once(0)).collect();
-    unsafe {
-        let _ = SetCurrentProcessExplicitAppUserModelID(PCWSTR(wide.as_ptr()));
-    }
-}
 
 unsafe extern "system" fn hook_wndproc(
     hwnd: HWND,

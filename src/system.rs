@@ -50,6 +50,78 @@ pub fn set_launch_at_startup(enabled: bool) {
     }
 }
 
+fn app_icon_file() -> Option<std::path::PathBuf> {
+    let mut candidates = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            candidates.push(dir.join("assets").join("icon.png"));
+            candidates.push(dir.join("icon.png"));
+            if let Some(parent) = dir.parent() {
+                candidates.push(parent.join("assets").join("icon.png"));
+            }
+        }
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        candidates.push(cwd.join("assets").join("icon.png"));
+    }
+    candidates.push(
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("assets")
+            .join("icon.png"),
+    );
+    if let Some(found) = candidates.into_iter().find(|path| path.exists()) {
+        return Some(found);
+    }
+    let fallback = std::env::temp_dir().join("ytmusic-discord-rpc-icon.png");
+    std::fs::write(&fallback, include_bytes!("../assets/icon.png")).ok()?;
+    Some(fallback)
+}
+
+fn file_uri(path: &std::path::Path) -> Option<String> {
+    let raw = path.to_string_lossy().replace('\\', "/");
+    if raw.is_empty() {
+        return None;
+    }
+    let mut encoded = String::from("file:///");
+    for ch in raw.chars() {
+        match ch {
+            ' ' => encoded.push_str("%20"),
+            '#' => encoded.push_str("%23"),
+            '%' => encoded.push_str("%25"),
+            '?' => encoded.push_str("%3F"),
+            _ => encoded.push(ch),
+        }
+    }
+    Some(encoded)
+}
+
+fn download_cover(url: &str) -> Option<std::path::PathBuf> {
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return None;
+    }
+    let tls = ureq::tls::TlsConfig::builder()
+        .provider(ureq::tls::TlsProvider::NativeTls)
+        .build();
+    let config = ureq::config::Config::builder()
+        .timeout_global(Some(std::time::Duration::from_secs(5)))
+        .tls_config(tls)
+        .build();
+    let agent = ureq::Agent::new_with_config(config);
+    let mut response = agent
+        .get(url)
+        .header("User-Agent", "ytmusic-discord-rpc")
+        .call()
+        .ok()?;
+    let bytes = response.body_mut().read_to_vec().ok()?;
+    if bytes.len() < 100 {
+        return None;
+    }
+    let ext = if url.contains(".png") { "png" } else { "jpg" };
+    let path = std::env::temp_dir().join(format!("ytmusic-discord-rpc-cover.{ext}"));
+    std::fs::write(&path, bytes).ok()?;
+    Some(path)
+}
+
 pub fn ensure_aumid_registered() {
     #[cfg(windows)]
     {
@@ -65,12 +137,11 @@ pub fn ensure_aumid_registered() {
             "YouTube Music Discord RPC",
             "/f",
         ]);
-        if let Ok(exe) = std::env::current_exe() {
-            let icon = exe.display().to_string();
-            let _ = run_reg(&[
-                "add", &key, "/v", "IconUri", "/t", "REG_SZ", "/d", &icon, "/f",
-            ]);
-        }
+        let icon = app_icon_file().unwrap_or_else(|| std::env::current_exe().unwrap_or_default());
+        let icon = icon.display().to_string();
+        let _ = run_reg(&[
+            "add", &key, "/v", "IconUri", "/t", "REG_SZ", "/d", &icon, "/f",
+        ]);
         let _ = run_reg(&[
             "add",
             &key,
@@ -112,9 +183,14 @@ pub fn show_track_notification(title: &str, artist: &str, image_url: &str) -> Re
             visual.push_str(&xml_escape(artist));
             visual.push_str("</text>");
         }
-        if image_url.starts_with("https://") || image_url.starts_with("http://") {
+        if let Some(logo_uri) = app_icon_file().and_then(|path| file_uri(&path)) {
+            visual.push_str("<image placement=\"appLogoOverride\" hint-crop=\"circle\" src=\"");
+            visual.push_str(&xml_escape(&logo_uri));
+            visual.push_str("\"/>");
+        }
+        if let Some(cover_uri) = download_cover(image_url).and_then(|path| file_uri(&path)) {
             visual.push_str("<image placement=\"hero\" src=\"");
-            visual.push_str(&xml_escape(image_url));
+            visual.push_str(&xml_escape(&cover_uri));
             visual.push_str("\"/>");
         }
         let xml = format!(
@@ -173,5 +249,11 @@ mod tests {
             xml_escape("A & B <C> \"D\" 'E'"),
             "A &amp; B &lt;C&gt; &quot;D&quot; &apos;E&apos;"
         );
+    }
+
+    #[test]
+    fn builds_file_uri() {
+        let uri = file_uri(std::path::Path::new(r"C:\Users\Test User\icon.png")).unwrap();
+        assert_eq!(uri, "file:///C:/Users/Test%20User/icon.png");
     }
 }
