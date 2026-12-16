@@ -487,35 +487,40 @@ window.addEventListener('DOMContentLoaded', () => {
 
         const imageUrl = findImageSrc();
 
-        // Times: the HTML5 media element is the source of truth when available.
-        // Slider/time-info values are only a fallback for mweb or before metadata loads.
+        // Times: the HTML5 media element is the source of truth.
+        // Never mix DOM slider/time-info values with a media element that is still loading,
+        // because during playlist auto-advance those values can still belong to the previous track.
         let musicMin = 0;
-        let musicMax = Number(progressBarAttr('aria-valuemax') || progressBarAttr('aria-max') || 0) || 0;
-        let musicNow = Number(progressBarAttr('aria-valuenow') || progressBarAttr('aria-now') || 0) || 0;
-
-        const timeInfoText = musicBar.querySelector('.time-info')?.innerText || musicBar.querySelector('#hover-time-info')?.innerText || '';
-        if ((!musicNow || musicNow <= 0) && timeInfoText && timeInfoText.includes('/')) {
-            const [nowStr, totalStr] = timeInfoText.split('/').map(s => s.trim());
-            const toSeconds = (str) => {
-                const parts = str.split(':').map(Number);
-                if (parts.length === 2) return parts[0] * 60 + (parts[1] || 0);
-                if (parts.length === 3) return parts[0] * 3600 + (parts[1] || 0) * 60 + (parts[2] || 0);
-                return Number(str) || 0;
-            };
-            const parsedNow = toSeconds(nowStr);
-            const parsedMax = toSeconds(totalStr);
-            if (Number.isFinite(parsedNow) && parsedNow >= 0) musicNow = parsedNow;
-            if (Number.isFinite(parsedMax) && parsedMax > 0) musicMax = parsedMax;
-        }
+        let musicMax = 0;
+        let musicNow = 0;
 
         const media = getMainMediaElement();
         if (media) {
-            const mediaReady = media.readyState > 0 || (Number.isFinite(media.currentTime) && media.currentTime > 0);
-            if (mediaReady && Number.isFinite(media.currentTime) && media.currentTime >= 0) {
+            const validCurrent = Number.isFinite(media.currentTime) && media.currentTime >= 0;
+            const mediaReady = validCurrent && (media.readyState > 0 || media.currentTime > 0);
+            if (mediaReady) {
                 musicNow = Math.floor(media.currentTime);
+                if (Number.isFinite(media.duration) && media.duration > 0) {
+                    musicMax = Math.round(media.duration);
+                }
             }
-            if (mediaReady && Number.isFinite(media.duration) && media.duration > 0) {
-                musicMax = Math.round(media.duration);
+        } else {
+            // Fallback only when there is no media element on the page.
+            musicMax = Number(progressBarAttr('aria-valuemax') || progressBarAttr('aria-max') || 0) || 0;
+            musicNow = Number(progressBarAttr('aria-valuenow') || progressBarAttr('aria-now') || 0) || 0;
+            const timeInfoText = musicBar.querySelector('.time-info')?.innerText || musicBar.querySelector('#hover-time-info')?.innerText || '';
+            if ((!musicNow || musicNow <= 0 || !musicMax || musicMax <= 0) && timeInfoText && timeInfoText.includes('/')) {
+                const [nowStr, totalStr] = timeInfoText.split('/').map(s => s.trim());
+                const toSeconds = (str) => {
+                    const parts = str.split(':').map(Number);
+                    if (parts.length === 2) return parts[0] * 60 + (parts[1] || 0);
+                    if (parts.length === 3) return parts[0] * 3600 + (parts[1] || 0) * 60 + (parts[2] || 0);
+                    return Number(str) || 0;
+                };
+                const parsedNow = toSeconds(nowStr);
+                const parsedMax = toSeconds(totalStr);
+                if (Number.isFinite(parsedNow) && parsedNow >= 0) musicNow = parsedNow;
+                if (Number.isFinite(parsedMax) && parsedMax > 0) musicMax = parsedMax;
             }
         }
 
@@ -523,7 +528,12 @@ window.addEventListener('DOMContentLoaded', () => {
         if (!Number.isFinite(musicMax) || musicMax < 0) musicMax = 0;
         musicNow = Math.floor(musicNow);
         if (musicMax > 0) musicMax = Math.round(musicMax);
-        if (musicMax > 0 && musicNow > musicMax) musicNow = musicMax;
+        if (musicMax <= 0) {
+            musicMax = 0;
+            musicNow = 0;
+        } else if (musicNow > musicMax) {
+            musicNow = musicMax;
+        }
 
         // Try to resolve a canonical song URL from the player DOM
         const findSongUrl = () => {
@@ -748,61 +758,55 @@ window.addEventListener('DOMContentLoaded', () => {
         }
     };
 
-    // Attach listeners to the HTML5 media element (video on desktop, audio on mweb)
+    // Attach listeners to every HTML5 media element (video on desktop, audio on mweb).
+    // New elements can appear after track changes or layout switches, so attach incrementally.
     const attachAudioListeners = () => {
         try {
             const mediaEls = Array.from(document.querySelectorAll('video, audio'));
             if (!mediaEls.length) return;
-            const media = mediaEls.find(m => m.classList && m.classList.contains('html5-main-video')) ||
-                mediaEls.find(m => m.readyState > 0 || m.currentSrc || m.src) ||
-                mediaEls[0];
-            if (!media || media._rpcAttached) return;
-            media._rpcAttached = true;
-
-            const throttled = (() => {
-                let last = 0;
-                return (fn, min = 800) => {
-                    const now = Date.now();
-                    if (now - last > min) {
-                        last = now;
-                        fn();
-                    }
-                };
-            })();
 
             const updateFromAudio = (force = false) => {
                 const base = getMusicDetails();
                 if (!base || !base.name) return;
-                const mediaEl = getMainMediaElement() || media;
-                base.times = base.times || {};
-                const mediaReady = mediaEl && (mediaEl.readyState > 0 || (Number.isFinite(mediaEl.currentTime) && mediaEl.currentTime > 0));
-                if (mediaReady) {
-                    if (Number.isFinite(mediaEl.currentTime) && mediaEl.currentTime >= 0) {
-                        base.times.musicNow = Math.floor(mediaEl.currentTime);
-                    }
-                    if (Number.isFinite(mediaEl.duration) && mediaEl.duration > 0) {
-                        base.times.musicMax = Math.round(mediaEl.duration);
-                    }
-                    if (base.times.musicMax > 0 && base.times.musicNow > base.times.musicMax) {
-                        base.times.musicNow = base.times.musicMax;
-                    }
-                }
                 sendIfChanged(base, force);
             };
 
-            media.addEventListener('timeupdate', () => throttled(() => updateFromAudio(false), 800));
-            media.addEventListener('play', () => {
-                setTimeout(() => updateFromAudio(true), 120);
-                if (audioNeedsGraph()) ensureAudioGraph();
-            });
-            media.addEventListener('playing', () => setTimeout(() => updateFromAudio(true), 120));
-            media.addEventListener('pause', () => setTimeout(() => updateFromAudio(true), 120));
-            media.addEventListener('seeked', () => updateFromAudio(true));
-            media.addEventListener('durationchange', () => updateFromAudio(true));
+            let attachedAny = false;
+            for (const media of mediaEls) {
+                if (!media || media._rpcAttached) continue;
+                media._rpcAttached = true;
+                attachedAny = true;
 
-            // Initial push
-            updateFromAudio(false);
-            if (audioNeedsGraph()) setTimeout(ensureAudioGraph, 80);
+                const throttled = (() => {
+                    let last = 0;
+                    return (fn, min = 800) => {
+                        const now = Date.now();
+                        if (now - last > min) {
+                            last = now;
+                            fn();
+                        }
+                    };
+                })();
+
+                media.addEventListener('timeupdate', () => throttled(() => updateFromAudio(false), 800));
+                media.addEventListener('play', () => {
+                    setTimeout(() => updateFromAudio(true), 120);
+                    if (audioNeedsGraph()) ensureAudioGraph();
+                });
+                media.addEventListener('playing', () => setTimeout(() => updateFromAudio(true), 120));
+                media.addEventListener('pause', () => setTimeout(() => updateFromAudio(true), 120));
+                media.addEventListener('ended', () => setTimeout(() => updateFromAudio(true), 120));
+                media.addEventListener('seeked', () => updateFromAudio(true));
+                media.addEventListener('durationchange', () => updateFromAudio(true));
+                media.addEventListener('loadedmetadata', () => updateFromAudio(true));
+                media.addEventListener('ratechange', () => updateFromAudio(true));
+                media.addEventListener('emptied', () => updateFromAudio(true));
+            }
+
+            if (attachedAny) {
+                updateFromAudio(false);
+                if (audioNeedsGraph()) setTimeout(ensureAudioGraph, 80);
+            }
         } catch (e) {
             // ignore
         }

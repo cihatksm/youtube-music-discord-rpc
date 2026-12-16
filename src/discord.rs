@@ -293,10 +293,12 @@ fn build_activity_with_options(
 
     if !paused && options.show_progress {
         if let Some((start, end)) = anchors {
-            activity.insert(
-                "timestamps".to_string(),
-                json!({ "start": start, "end": end }),
-            );
+            if end > start {
+                activity.insert(
+                    "timestamps".to_string(),
+                    json!({ "start": start, "end": end }),
+                );
+            }
         }
     }
 
@@ -385,39 +387,63 @@ impl PresenceState {
         let track_changed = is_initial || old_name != new_name || old_artists != new_artists;
         let max_changed = !track_changed
             && self.old.is_some()
-            && self.anchor_start.is_some()
             && (self.old.as_ref().map(|d| d.times.music_max).unwrap_or(0.0) - data.times.music_max)
                 .abs()
                 > 1.5;
 
         if track_changed {
-            let (start, end) = Self::compute_anchors(&data, current_time);
-            self.anchor_start = Some(start);
-            self.anchor_end = Some(end);
+            if data.times.music_max > 0.0 {
+                let (start, end) = Self::compute_anchors(&data, current_time);
+                self.anchor_start = Some(start);
+                self.anchor_end = Some(end);
+                log_dev(
+                    is_dev,
+                    format!(
+                        "Anchor reset ({}): start={}, duration={}s",
+                        if is_initial {
+                            "initial"
+                        } else {
+                            "track changed"
+                        },
+                        start,
+                        data.times.music_max
+                    ),
+                );
+            } else {
+                self.anchor_start = None;
+                self.anchor_end = None;
+                log_dev(
+                    is_dev,
+                    format!(
+                        "Anchor reset ({}): waiting for duration",
+                        if is_initial {
+                            "initial"
+                        } else {
+                            "track changed"
+                        }
+                    ),
+                );
+            }
             self.pause_checker = 0;
-            self.paused = false;
-            self.last_sample_ms = Some(current_time);
-            log_dev(
-                is_dev,
-                format!(
-                    "Anchor reset ({}): start={}, duration={}s",
-                    if is_initial {
-                        "initial"
-                    } else {
-                        "track changed"
-                    },
-                    start,
-                    data.times.music_max
-                ),
-            );
+            self.paused = data.is_playing == Some(false);
+            self.last_sample_ms = if self.paused {
+                None
+            } else {
+                Some(current_time)
+            };
         } else if max_changed {
-            if let Some(start) = self.anchor_start {
-                self.anchor_end = Some(start + (data.times.music_max * 1000.0) as i64);
+            if self.paused || data.times.music_max <= 0.0 {
+                self.anchor_start = None;
+                self.anchor_end = None;
+            } else {
+                let (start, end) = Self::compute_anchors(&data, current_time);
+                self.anchor_start = Some(start);
+                self.anchor_end = Some(end);
             }
             log_dev(
                 is_dev,
                 format!(
-                    "Anchor end updated (duration changed): {}s",
+                    "Anchor recomputed (duration changed): {}s",
                     data.times.music_max
                 ),
             );
@@ -521,16 +547,21 @@ impl PresenceState {
 
             self.pause_checker = 0;
             if self.paused || self.anchor_start.is_none() {
-                let (start, end) = Self::compute_anchors(&data, current_time);
-                self.anchor_start = Some(start);
-                self.anchor_end = Some(end);
-                log_dev(
-                    is_dev,
-                    format!(
-                        "Anchor computed (resume): start={}, duration={}s",
-                        start, data.times.music_max
-                    ),
-                );
+                if data.times.music_max > 0.0 {
+                    let (start, end) = Self::compute_anchors(&data, current_time);
+                    self.anchor_start = Some(start);
+                    self.anchor_end = Some(end);
+                    log_dev(
+                        is_dev,
+                        format!(
+                            "Anchor computed (resume): start={}, duration={}s",
+                            start, data.times.music_max
+                        ),
+                    );
+                } else {
+                    self.anchor_start = None;
+                    self.anchor_end = None;
+                }
             } else if let Some(last_sample) = self.last_sample_ms {
                 let elapsed_secs = (current_time - last_sample) as f64 / 1000.0;
                 let delta_secs = data.times.music_now - old_now;
@@ -563,10 +594,29 @@ impl PresenceState {
             return Some(activity);
         }
 
-        self.paused = false;
         self.pause_checker = 0;
-        self.last_sample_ms = Some(current_time);
         log_dev(is_dev, "Music Changed");
+        if data.is_playing == Some(false) {
+            log_dev(is_dev, "Music Paused");
+            self.paused = true;
+            self.anchor_start = None;
+            self.anchor_end = None;
+            self.last_sample_ms = None;
+            self.old = Some(data.clone());
+            if self.options.hide_paused {
+                return Some(Value::Null);
+            }
+            return Some(build_activity_with_options(
+                &data,
+                show_music_button,
+                show_ad_button,
+                true,
+                None,
+                self.options,
+            ));
+        }
+        self.paused = false;
+        self.last_sample_ms = Some(current_time);
         let anchors = self.anchor_start.zip(self.anchor_end);
         let activity = build_activity_with_options(
             &data,
@@ -1092,7 +1142,7 @@ mod tests {
     }
 
     #[test]
-    fn duration_change_updates_anchor_end() {
+    fn duration_change_recomputes_anchors() {
         let mut state = PresenceState::new();
         state
             .handle_music(
@@ -1103,6 +1153,7 @@ mod tests {
             )
             .unwrap();
         let start = state.anchor_start.unwrap();
+        let end_before = state.anchor_end.unwrap();
         state
             .handle_music(
                 sample_data("Song", "Artist", 11.0, 250.0),
@@ -1111,8 +1162,52 @@ mod tests {
                 false,
             )
             .unwrap();
-        assert_eq!(state.anchor_start, Some(start));
-        assert_eq!(state.anchor_end, Some(start + 250_000));
+        let new_start = state.anchor_start.unwrap();
+        let new_end = state.anchor_end.unwrap();
+        assert!(new_start < start);
+        assert_eq!(new_end - new_start, 250_000);
+        assert!(new_end > end_before);
+    }
+
+    #[test]
+    fn track_change_while_paused_omits_progress_timestamps() {
+        let mut state = PresenceState::new();
+        let mut first = sample_data("Song A", "Artist", 10.0, 200.0);
+        first.is_playing = Some(true);
+        state.handle_music(first, true, true, false).unwrap();
+
+        let mut next = sample_data("Song B", "Artist", 0.0, 150.0);
+        next.is_playing = Some(false);
+        let activity = state
+            .handle_music(next, true, true, false)
+            .expect("paused track change activity");
+        assert_eq!(activity["details"], "Song B");
+        assert!(activity.get("timestamps").is_none());
+        assert!(state.paused);
+        assert!(state.anchor_start.is_none());
+        assert!(state.anchor_end.is_none());
+    }
+
+    #[test]
+    fn missing_duration_omits_timestamps_until_known() {
+        let mut state = PresenceState::new();
+        let mut unknown = sample_data("Song", "Artist", 0.0, 0.0);
+        unknown.is_playing = Some(true);
+        let no_duration = state
+            .handle_music(unknown, true, true, false)
+            .expect("activity without duration");
+        assert!(no_duration.get("timestamps").is_none());
+
+        let mut known = sample_data("Song", "Artist", 2.0, 180.0);
+        known.is_playing = Some(true);
+        let with_duration = state
+            .handle_music(known, true, true, false)
+            .expect("activity with duration");
+        let timestamps = &with_duration["timestamps"];
+        assert!(timestamps.is_object());
+        let start = state.anchor_start.unwrap();
+        let end = state.anchor_end.unwrap();
+        assert_eq!(end - start, 180_000);
     }
 
     #[test]
