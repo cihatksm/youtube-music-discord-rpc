@@ -128,6 +128,14 @@ fn default_true() -> bool {
     true
 }
 
+fn default_equalizer_preset() -> String {
+    "flat".to_string()
+}
+
+fn default_equalizer_bands() -> [f64; 5] {
+    [0.0; 5]
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
@@ -149,6 +157,12 @@ pub struct Config {
     pub widget_always_on_top: bool,
     #[serde(rename = "widgetPosition", default)]
     pub widget_position: Option<WidgetPosition>,
+    #[serde(rename = "equalizerEnabled", default)]
+    pub equalizer_enabled: bool,
+    #[serde(rename = "equalizerPreset", default = "default_equalizer_preset")]
+    pub equalizer_preset: String,
+    #[serde(rename = "equalizerBands", default = "default_equalizer_bands")]
+    pub equalizer_bands: [f64; 5],
 }
 
 impl Default for Config {
@@ -163,6 +177,9 @@ impl Default for Config {
             widget_visible: false,
             widget_always_on_top: true,
             widget_position: None,
+            equalizer_enabled: false,
+            equalizer_preset: default_equalizer_preset(),
+            equalizer_bands: default_equalizer_bands(),
         }
     }
 }
@@ -183,6 +200,9 @@ mod tests {
         assert!(!cfg.widget_visible);
         assert!(cfg.widget_always_on_top);
         assert!(cfg.widget_position.is_none());
+        assert!(!cfg.equalizer_enabled);
+        assert_eq!(cfg.equalizer_preset, "flat");
+        assert_eq!(cfg.equalizer_bands, [0.0; 5]);
     }
 
     #[test]
@@ -194,6 +214,9 @@ mod tests {
             widget_visible: true,
             widget_always_on_top: false,
             widget_position: Some(WidgetPosition { x: 10.0, y: 20.0 }),
+            equalizer_enabled: true,
+            equalizer_preset: "bass".to_string(),
+            equalizer_bands: [6.0, 3.0, 0.0, -1.0, -2.0],
             ..Config::default()
         };
         let value = serde_json::to_value(&cfg).unwrap();
@@ -203,5 +226,9 @@ mod tests {
         assert_eq!(value["widgetVisible"], true);
         assert_eq!(value["widgetAlwaysOnTop"], false);
         assert_eq!(value["widgetPosition"]["x"], 10.0);
+        assert_eq!(value["equalizerEnabled"], true);
+        assert_eq!(value["equalizerPreset"], "bass");
+        assert_eq!(value["equalizerBands"][0], 6.0);
+        assert_eq!(value["equalizerBands"][4], -2.0);
     }
 }

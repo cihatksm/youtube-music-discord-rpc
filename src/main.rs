@@ -37,6 +37,17 @@ const WIDGET_WIDTH: f64 = 360.0;
 const WIDGET_HEIGHT: f64 = 74.0;
 
 #[derive(Debug, Clone, serde::Deserialize)]
+pub struct EqualizerMessage {
+    action: String,
+    #[serde(rename = "equalizerEnabled", default)]
+    equalizer_enabled: Option<bool>,
+    #[serde(rename = "equalizerPreset", default)]
+    equalizer_preset: Option<String>,
+    #[serde(rename = "equalizerBands", default)]
+    equalizer_bands: Option<Vec<f64>>,
+}
+
+#[derive(Debug, Clone, serde::Deserialize)]
 pub struct SettingsMessage {
     action: String,
     #[serde(default)]
@@ -68,6 +79,7 @@ pub enum UserEvent {
     Titlebar(String),
     Widget(String),
     Settings(SettingsMessage),
+    Equalizer(EqualizerMessage),
     UpdateCheckResult {
         manual: bool,
         result: Result<Option<updates::UpdateInfo>, String>,
@@ -99,6 +111,7 @@ struct AppState {
     webview: WebView,
     titlebar: WebView,
     settings: WebView,
+    equalizer: WebView,
     widget_window: Window,
     widget: WebView,
     widget_window_id: WindowId,
@@ -113,6 +126,7 @@ struct AppState {
     #[cfg(windows)]
     thumbar: Option<thumbbar::ThumbarController>,
     settings_open: bool,
+    equalizer_open: bool,
     is_quitting: bool,
     update_ui: Option<UpdateUiState>,
 }
@@ -302,6 +316,43 @@ fn sync_settings_page(state: &AppState) {
     }
 }
 
+fn equalizer_audio_payload(config: &Config) -> serde_json::Value {
+    serde_json::json!({
+        "enabled": config.equalizer_enabled,
+        "preset": config.equalizer_preset,
+        "bands": config.equalizer_bands,
+    })
+}
+
+fn sync_equalizer_page(state: &AppState) {
+    let cfg = current_config(&state.config);
+    let payload = serde_json::json!({
+        "enabled": cfg.equalizer_enabled,
+        "preset": cfg.equalizer_preset,
+        "bands": cfg.equalizer_bands,
+        "language": config_language(&cfg),
+    });
+    if let Ok(json) = serde_json::to_string(&payload) {
+        let script = format!("window.applyEqualizerPage && window.applyEqualizerPage({json});");
+        let _ = state.equalizer.evaluate_script(&script);
+    }
+}
+
+fn apply_equalizer_to_music(state: &AppState) {
+    let cfg = current_config(&state.config);
+    let payload = equalizer_audio_payload(&cfg);
+    if let Ok(json) = serde_json::to_string(&payload) {
+        let script = format!("window.applyEqualizer && window.applyEqualizer({json});");
+        let _ = state.webview.evaluate_script(&script);
+    }
+}
+
+fn sync_titlebar_equalizer(state: &AppState) {
+    let active = state.equalizer_open;
+    let script = format!("window.setEqualizerActive && window.setEqualizerActive({active});");
+    let _ = state.titlebar.evaluate_script(&script);
+}
+
 fn sync_update_overlay(state: &AppState) {
     let Some(ui) = &state.update_ui else {
         return;
@@ -367,6 +418,7 @@ fn apply_language(state: &mut AppState, lang: &str) {
     let widget_script = format!("window.setLanguage && window.setLanguage(\"{lang}\");");
     let _ = state.widget.evaluate_script(&widget_script);
     sync_settings_page(state);
+    sync_equalizer_page(state);
 }
 
 fn set_widget_visible(state: &mut AppState, visible: bool) {
@@ -447,6 +499,11 @@ fn handle_widget_action(state: &mut AppState, action: &str) {
 
 fn open_settings(state: &mut AppState) {
     let (_, settings_rect) = webview_rects(&state.window);
+    if state.equalizer_open {
+        state.equalizer_open = false;
+        let _ = state.equalizer.set_visible(false);
+        sync_titlebar_equalizer(state);
+    }
     state.settings_open = true;
     let _ = state.settings.set_bounds(settings_rect);
     let _ = state.settings.set_visible(true);
@@ -462,6 +519,83 @@ fn close_settings(state: &mut AppState) {
     state.settings_open = false;
     let _ = state.settings.set_visible(false);
     let _ = state.webview.focus();
+}
+
+fn open_equalizer(state: &mut AppState) {
+    if state.update_ui.is_some() {
+        show_main_window(state);
+        sync_update_overlay(state);
+        return;
+    }
+    if state.settings_open {
+        state.settings_open = false;
+        let _ = state.settings.set_visible(false);
+    }
+    let (_, equalizer_rect) = webview_rects(&state.window);
+    state.equalizer_open = true;
+    let _ = state.equalizer.set_bounds(equalizer_rect);
+    let _ = state.equalizer.set_visible(true);
+    sync_equalizer_page(state);
+    let _ = state.equalizer.focus();
+    sync_titlebar_equalizer(state);
+}
+
+fn close_equalizer(state: &mut AppState) {
+    state.equalizer_open = false;
+    let _ = state.equalizer.set_visible(false);
+    let _ = state.webview.focus();
+    sync_titlebar_equalizer(state);
+}
+
+fn handle_equalizer_message(state: &mut AppState, message: EqualizerMessage) {
+    match message.action.as_str() {
+        "equalizer_ready" => sync_equalizer_page(state),
+        "close_equalizer" => close_equalizer(state),
+        "equalizer" => {
+            let old = current_config(&state.config);
+            let mut cfg = old.clone();
+            if let Some(enabled) = message.equalizer_enabled {
+                cfg.equalizer_enabled = enabled;
+            }
+            if let Some(preset) = &message.equalizer_preset {
+                let cleaned: String = preset
+                    .trim()
+                    .chars()
+                    .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))
+                    .take(32)
+                    .collect();
+                cfg.equalizer_preset = if cleaned.is_empty() {
+                    "flat".to_string()
+                } else {
+                    cleaned
+                };
+            }
+            if let Some(bands) = &message.equalizer_bands {
+                for (index, band) in cfg.equalizer_bands.iter_mut().enumerate() {
+                    let value = bands.get(index).copied().unwrap_or(0.0);
+                    *band = if value.is_finite() {
+                        value.clamp(-12.0, 12.0)
+                    } else {
+                        0.0
+                    };
+                }
+            }
+            let changed = cfg.equalizer_enabled != old.equalizer_enabled
+                || cfg.equalizer_preset != old.equalizer_preset
+                || cfg.equalizer_bands != old.equalizer_bands;
+            if !changed {
+                return;
+            }
+            save_config(&cfg);
+            {
+                let mut locked = state.config.lock().unwrap_or_else(|e| e.into_inner());
+                *locked = cfg;
+            }
+            sync_equalizer_page(state);
+            apply_equalizer_to_music(state);
+        }
+        _ => {}
+    }
 }
 
 fn handle_settings_message(
@@ -578,6 +712,8 @@ fn show_main_window(state: &mut AppState) {
     }
     if state.settings_open {
         let _ = state.settings.focus();
+    } else if state.equalizer_open {
+        let _ = state.equalizer.focus();
     } else {
         let _ = state.webview.focus();
     }
@@ -706,6 +842,7 @@ fn update_webview_bounds(state: &AppState) {
     let _ = state.titlebar.set_bounds(bar_rect);
     let _ = state.webview.set_bounds(music_rect);
     let _ = state.settings.set_bounds(settings_rect);
+    let _ = state.equalizer.set_bounds(settings_rect);
 }
 
 fn update_titlebar_maximized(state: &mut AppState) {
@@ -828,6 +965,13 @@ fn handle_titlebar_action(state: &mut AppState, action: &str, control_flow: &mut
                 open_settings(state);
             }
         }
+        "equalizer" => {
+            if state.equalizer_open {
+                close_equalizer(state);
+            } else {
+                open_equalizer(state);
+            }
+        }
         "widget_toggle" => {
             let visible = state.widget_visible;
             set_widget_visible(state, !visible);
@@ -837,6 +981,7 @@ fn handle_titlebar_action(state: &mut AppState, action: &str, control_flow: &mut
                 update_titlebar_now_playing(&state.titlebar, &data);
             }
             sync_titlebar_language(state);
+            sync_titlebar_equalizer(state);
             let active = state.widget_visible;
             let script = format!("window.setWidgetActive && window.setWidgetActive({active});");
             let _ = state.titlebar.evaluate_script(&script);
@@ -976,11 +1121,20 @@ fn main() {
     let (bar_rect, music_rect) = webview_rects(&window);
     let last_maximized = window.is_maximized();
 
+    let initial_eq_json = serde_json::to_string(&equalizer_audio_payload(&startup_cfg))
+        .unwrap_or_else(|_| r#"{"enabled":false,"preset":"flat","bands":[0,0,0,0,0]}"#.to_string());
+    let initial_eq_b64 = {
+        use base64::Engine as _;
+        base64::engine::general_purpose::STANDARD.encode(initial_eq_json.as_bytes())
+    };
+    let inject_script =
+        include_str!("inject.js").replace("{{EQUALIZER_INITIAL_B64}}", &initial_eq_b64);
+
     let ipc_proxy = event_loop.create_proxy();
     let webview = wry::WebViewBuilder::new()
         .with_bounds(music_rect)
         .with_url(MUSIC_URL)
-        .with_initialization_script(include_str!("inject.js"))
+        .with_initialization_script(inject_script.as_str())
         .with_devtools(is_dev)
         .with_ipc_handler(move |request| {
             let body = request.body().clone();
@@ -1014,6 +1168,25 @@ fn main() {
         })
         .build_as_child(&window)
         .expect("failed to create settings webview");
+
+    let equalizer_proxy = event_loop.create_proxy();
+    let (_, equalizer_rect) = webview_rects(&window);
+    let equalizer = wry::WebViewBuilder::new()
+        .with_bounds(equalizer_rect)
+        .with_html(include_str!("equalizer.html"))
+        .with_visible(false)
+        .with_ipc_handler(move |request| {
+            match serde_json::from_str::<EqualizerMessage>(request.body()) {
+                Ok(message) => {
+                    let _ = equalizer_proxy.send_event(UserEvent::Equalizer(message));
+                }
+                Err(err) => {
+                    eprintln!("[equalizer] failed to parse IPC payload: {err}");
+                }
+            }
+        })
+        .build_as_child(&window)
+        .expect("failed to create equalizer webview");
 
     let titlebar_proxy = event_loop.create_proxy();
     let logo_base64 = {
@@ -1118,6 +1291,7 @@ fn main() {
         webview,
         titlebar,
         settings,
+        equalizer,
         widget_window,
         widget,
         widget_window_id,
@@ -1132,6 +1306,7 @@ fn main() {
         #[cfg(windows)]
         thumbar,
         settings_open: false,
+        equalizer_open: false,
         is_quitting: false,
         update_ui: None,
     };
@@ -1239,6 +1414,9 @@ fn main() {
                 }
                 UserEvent::Settings(message) => {
                     handle_settings_message(&mut state, message, &proxy);
+                }
+                UserEvent::Equalizer(message) => {
+                    handle_equalizer_message(&mut state, message);
                 }
                 UserEvent::UpdateCheckResult { manual, result } => match result {
                     Ok(Some(info)) => {

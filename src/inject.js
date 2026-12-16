@@ -39,6 +39,174 @@ window.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    // Web Audio equalizer applied to the YouTube Music media element.
+    const EQ_STORAGE_KEY = 'ytm_rpc_equalizer_v1';
+    const EQ_BAND_DEFS = [
+        { type: 'lowshelf', frequency: 60 },
+        { type: 'peaking', frequency: 230, Q: 1 },
+        { type: 'peaking', frequency: 910, Q: 1 },
+        { type: 'peaking', frequency: 3600, Q: 1 },
+        { type: 'highshelf', frequency: 14000 }
+    ];
+    const INITIAL_EQUALIZER = JSON.parse(atob('{{EQUALIZER_INITIAL_B64}}') || '{}');
+
+    const sanitizeEqBands = (bands) => {
+        const out = [0, 0, 0, 0, 0];
+        if (Array.isArray(bands)) {
+            for (let i = 0; i < out.length; i++) {
+                const value = Number(bands[i]);
+                out[i] = Number.isFinite(value) ? Math.max(-12, Math.min(12, value)) : 0;
+            }
+        }
+        return out;
+    };
+
+    const normalizeEqConfig = (cfg) => {
+        if (!cfg || typeof cfg !== 'object') return null;
+        return {
+            enabled: !!cfg.enabled,
+            preset: typeof cfg.preset === 'string' && cfg.preset ? cfg.preset : 'flat',
+            bands: sanitizeEqBands(cfg.bands)
+        };
+    };
+
+    const readStoredEq = () => {
+        try {
+            const raw = localStorage.getItem(EQ_STORAGE_KEY);
+            if (raw) return normalizeEqConfig(JSON.parse(raw));
+        } catch (e) {
+            // ignore storage errors
+        }
+        return null;
+    };
+
+    const eqState = {
+        enabled: false,
+        preset: 'flat',
+        bands: [0, 0, 0, 0, 0],
+        ctx: null,
+        filters: [],
+        sources: new WeakMap(),
+        source: null,
+        mediaEl: null,
+        failed: false
+    };
+
+    const initialEq = readStoredEq() || normalizeEqConfig(INITIAL_EQUALIZER);
+    if (initialEq) {
+        eqState.enabled = initialEq.enabled;
+        eqState.preset = initialEq.preset;
+        eqState.bands = initialEq.bands.slice();
+    }
+
+    const applyEqGains = () => {
+        if (!eqState.ctx) return;
+        const now = eqState.ctx.currentTime;
+        for (let i = 0; i < eqState.filters.length; i++) {
+            const gain = eqState.enabled ? (eqState.bands[i] || 0) : 0;
+            const param = eqState.filters[i].gain;
+            try {
+                param.setTargetAtTime(gain, now, 0.02);
+            } catch (e) {
+                param.value = gain;
+            }
+        }
+    };
+
+    const ensureEqGraph = () => {
+        if (!eqState.enabled || eqState.failed) return;
+        const mediaEl = getMainMediaElement();
+        if (!mediaEl) return;
+
+        if (!eqState.ctx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) {
+                eqState.failed = true;
+                return;
+            }
+            try {
+                eqState.ctx = new Ctx();
+                const filters = EQ_BAND_DEFS.map((def) => {
+                    const filter = eqState.ctx.createBiquadFilter();
+                    filter.type = def.type;
+                    filter.frequency.value = def.frequency;
+                    if (def.Q) filter.Q.value = def.Q;
+                    filter.gain.value = 0;
+                    return filter;
+                });
+                for (let i = 0; i < filters.length - 1; i++) {
+                    filters[i].connect(filters[i + 1]);
+                }
+                filters[filters.length - 1].connect(eqState.ctx.destination);
+                eqState.filters = filters;
+            } catch (e) {
+                eqState.failed = true;
+                return;
+            }
+        }
+
+        if (eqState.mediaEl !== mediaEl) {
+            let source = eqState.sources.get(mediaEl);
+            if (!source) {
+                try {
+                    source = eqState.ctx.createMediaElementSource(mediaEl);
+                    eqState.sources.set(mediaEl, source);
+                } catch (e) {
+                    return;
+                }
+            }
+            try {
+                if (eqState.source) eqState.source.disconnect();
+            } catch (e) {
+                // ignore
+            }
+            try {
+                source.connect(eqState.filters[0]);
+            } catch (e) {
+                return;
+            }
+            eqState.source = source;
+            eqState.mediaEl = mediaEl;
+            mediaEl.addEventListener('play', () => {
+                if (eqState.enabled) ensureEqGraph();
+            });
+        }
+
+        try {
+            if (eqState.ctx.state === 'suspended') {
+                eqState.ctx.resume().catch(() => {});
+            }
+        } catch (e) {
+            // ignore resume errors
+        }
+        applyEqGains();
+    };
+
+    window.applyEqualizer = function (cfg) {
+        const normalized = normalizeEqConfig(cfg);
+        if (!normalized) return;
+        try {
+            localStorage.setItem(EQ_STORAGE_KEY, JSON.stringify(normalized));
+        } catch (e) {
+            // ignore storage errors
+        }
+        eqState.enabled = normalized.enabled;
+        eqState.preset = normalized.preset;
+        eqState.bands = normalized.bands.slice();
+        if (eqState.enabled) {
+            ensureEqGraph();
+        } else {
+            applyEqGains();
+            if (eqState.ctx && eqState.ctx.state === 'suspended') {
+                try {
+                    eqState.ctx.resume().catch(() => {});
+                } catch (e) {
+                    // ignore
+                }
+            }
+        }
+    };
+
     function getMusicDetails() {
         const musicBar = document.getElementsByTagName('ytmusic-player-bar')[0];
         if (!musicBar) return null;
@@ -474,7 +642,10 @@ window.addEventListener('DOMContentLoaded', () => {
             };
 
             media.addEventListener('timeupdate', () => throttled(() => updateFromAudio(false), 800));
-            media.addEventListener('play', () => setTimeout(() => updateFromAudio(true), 120));
+            media.addEventListener('play', () => {
+                setTimeout(() => updateFromAudio(true), 120);
+                if (eqState.enabled) ensureEqGraph();
+            });
             media.addEventListener('playing', () => setTimeout(() => updateFromAudio(true), 120));
             media.addEventListener('pause', () => setTimeout(() => updateFromAudio(true), 120));
             media.addEventListener('seeked', () => updateFromAudio(true));
@@ -482,6 +653,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
             // Initial push
             updateFromAudio(false);
+            if (eqState.enabled) setTimeout(ensureEqGraph, 80);
         } catch (e) {
             // ignore
         }
@@ -562,8 +734,10 @@ window.addEventListener('DOMContentLoaded', () => {
                 sendIfChanged(getMusicDetails(), true);
             }
             attachAudioListeners();
+            if (eqState.enabled) ensureEqGraph();
         } catch (err) {
             // Silently fail to keep interval running
         }
     }, 1500);
+    if (eqState.enabled) ensureEqGraph();
 });
