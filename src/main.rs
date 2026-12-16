@@ -136,6 +136,11 @@ pub enum UserEvent {
     },
     UpdateDownloaded(PathBuf),
     UpdateDownloadFailed(String),
+    Network(String),
+    InternetCheckResult {
+        manual: bool,
+        result: Result<(), updates::ConnectionProblem>,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -166,6 +171,7 @@ struct TrayState {
 struct AppState {
     window: Window,
     webview: WebView,
+    network: WebView,
     titlebar: WebView,
     settings: WebView,
     equalizer: WebView,
@@ -186,6 +192,8 @@ struct AppState {
     equalizer_open: bool,
     is_quitting: bool,
     update_ui: Option<UpdateUiState>,
+    network_problem: Option<updates::ConnectionProblem>,
+    network_checking: bool,
     media_hotkeys_registered: bool,
     sleep_counter: Arc<AtomicU64>,
     sleep_active: bool,
@@ -521,6 +529,7 @@ fn sync_theme_to_webviews(state: &AppState) {
         &state.widget,
         &state.settings,
         &state.equalizer,
+        &state.network,
     ] {
         let _ = webview.evaluate_script(&script);
     }
@@ -576,6 +585,89 @@ fn sync_titlebar_equalizer(state: &AppState) {
     let active = state.equalizer_open;
     let script = format!("window.setEqualizerActive && window.setEqualizerActive({active});");
     let _ = state.titlebar.evaluate_script(&script);
+}
+
+fn sync_network_overlay(state: &AppState) {
+    let payload = serde_json::json!({
+        "problem": state
+            .network_problem
+            .map(|problem| problem.as_str())
+            .unwrap_or("offline"),
+        "checking": state.network_checking,
+    });
+    if let Ok(json) = serde_json::to_string(&payload) {
+        let script = format!("window.setNetworkState && window.setNetworkState({json});");
+        let _ = state.network.evaluate_script(&script);
+    }
+}
+
+fn sync_network_language(state: &AppState) {
+    let cfg = current_config(&state.config);
+    let lang = config_language(&cfg);
+    let script = format!("window.setLanguage && window.setLanguage(\"{lang}\");");
+    let _ = state.network.evaluate_script(&script);
+}
+
+fn sync_network_theme(state: &AppState) {
+    let cfg = current_config(&state.config);
+    let theme = serde_json::to_string(&cfg.theme).unwrap_or_else(|_| "\"graphite\"".to_string());
+    let script = format!("window.applyTheme && window.applyTheme({theme});");
+    let _ = state.network.evaluate_script(&script);
+}
+
+fn show_network_overlay(state: &AppState) {
+    let (_, music_rect) = webview_rects(&state.window);
+    let _ = state.network.set_bounds(music_rect);
+    let _ = state.network.set_visible(true);
+    sync_network_overlay(state);
+    let _ = state.network.focus();
+}
+
+fn hide_network_overlay(state: &AppState) {
+    let _ = state.network.set_visible(false);
+    if state.settings_open {
+        let _ = state.settings.focus();
+    } else if state.equalizer_open {
+        let _ = state.equalizer.focus();
+    } else {
+        let _ = state.webview.focus();
+    }
+}
+
+fn start_internet_check(proxy: &EventLoopProxy<UserEvent>, manual: bool) {
+    let check_proxy = proxy.clone();
+    thread::spawn(move || {
+        let result = updates::check_internet_connection();
+        let _ = check_proxy.send_event(UserEvent::InternetCheckResult { manual, result });
+    });
+}
+
+fn handle_network_action(state: &mut AppState, action: &str, proxy: &EventLoopProxy<UserEvent>) {
+    match action {
+        "network_ready" => {
+            sync_network_language(state);
+            sync_network_theme(state);
+            sync_network_overlay(state);
+        }
+        "retry" => {
+            if state.network_checking {
+                return;
+            }
+            state.network_checking = true;
+            sync_network_overlay(state);
+            start_internet_check(proxy, true);
+        }
+        "dismiss" => {
+            if state.network_checking {
+                return;
+            }
+            state.network_problem = None;
+            state.network_checking = false;
+            sync_network_overlay(state);
+            hide_network_overlay(state);
+        }
+        _ => {}
+    }
 }
 
 fn sync_update_overlay(state: &AppState) {
@@ -642,6 +734,7 @@ fn apply_language(state: &mut AppState, lang: &str) {
     let _ = state.titlebar.evaluate_script(&script);
     let widget_script = format!("window.setLanguage && window.setLanguage(\"{lang}\");");
     let _ = state.widget.evaluate_script(&widget_script);
+    sync_network_language(state);
     sync_settings_page(state);
     sync_equalizer_page(state);
     sync_tray_now_playing(state);
@@ -750,7 +843,11 @@ fn close_settings(state: &mut AppState) {
     }
     state.settings_open = false;
     let _ = state.settings.set_visible(false);
-    let _ = state.webview.focus();
+    if state.network_problem.is_some() {
+        let _ = state.network.focus();
+    } else {
+        let _ = state.webview.focus();
+    }
 }
 
 fn open_equalizer(state: &mut AppState) {
@@ -775,7 +872,11 @@ fn open_equalizer(state: &mut AppState) {
 fn close_equalizer(state: &mut AppState) {
     state.equalizer_open = false;
     let _ = state.equalizer.set_visible(false);
-    let _ = state.webview.focus();
+    if state.network_problem.is_some() {
+        let _ = state.network.focus();
+    } else {
+        let _ = state.webview.focus();
+    }
     sync_titlebar_equalizer(state);
 }
 
@@ -1173,10 +1274,15 @@ fn show_main_window(state: &mut AppState) {
     if state.update_ui.is_some() && !state.settings_open {
         open_settings(state);
     }
+    if state.network_problem.is_some() {
+        show_network_overlay(state);
+    }
     if state.settings_open {
         let _ = state.settings.focus();
     } else if state.equalizer_open {
         let _ = state.equalizer.focus();
+    } else if state.network_problem.is_some() {
+        let _ = state.network.focus();
     } else {
         let _ = state.webview.focus();
     }
@@ -1309,6 +1415,7 @@ fn update_webview_bounds(state: &AppState) {
     let (_, settings_rect) = webview_rects(&state.window);
     let _ = state.titlebar.set_bounds(bar_rect);
     let _ = state.webview.set_bounds(music_rect);
+    let _ = state.network.set_bounds(music_rect);
     let _ = state.settings.set_bounds(settings_rect);
     let _ = state.equalizer.set_bounds(settings_rect);
 }
@@ -1603,7 +1710,11 @@ fn handle_titlebar_action(state: &mut AppState, action: &str, control_flow: &mut
             let _ = state
                 .webview
                 .evaluate_script("window.location.href = 'https://music.youtube.com/';");
-            let _ = state.webview.focus();
+            if state.network_problem.is_some() {
+                let _ = state.network.focus();
+            } else {
+                let _ = state.webview.focus();
+            }
         }
         "prev" => evaluate_music_control(&state.webview, "previous"),
         "play_pause" => evaluate_music_control(&state.webview, "play-pause"),
@@ -1806,6 +1917,22 @@ fn main() {
         .build_as_child(&window)
         .expect("failed to create webview");
 
+    let network_proxy = event_loop.create_proxy();
+    let (_, network_rect) = webview_rects(&window);
+    let network = wry::WebViewBuilder::new()
+        .with_bounds(network_rect)
+        .with_html(include_str!("network.html"))
+        .with_visible(false)
+        .with_ipc_handler(move |request| {
+            if let Ok(value) = serde_json::from_str::<serde_json::Value>(request.body()) {
+                if let Some(action) = value.get("action").and_then(|v| v.as_str()) {
+                    let _ = network_proxy.send_event(UserEvent::Network(action.to_string()));
+                }
+            }
+        })
+        .build_as_child(&window)
+        .expect("failed to create network webview");
+
     let settings_proxy = event_loop.create_proxy();
     let (_, settings_rect) = webview_rects(&window);
     let settings = wry::WebViewBuilder::new()
@@ -1934,7 +2061,9 @@ fn main() {
         controller.update(false);
     }
 
-    // Check for updates in the background so startup is never blocked.
+    // Test internet connectivity and check for updates in the background
+    // so startup is never blocked.
+    start_internet_check(&proxy, false);
     {
         let update_proxy = proxy.clone();
         thread::spawn(move || {
@@ -1951,6 +2080,7 @@ fn main() {
     let mut state = AppState {
         window,
         webview,
+        network,
         titlebar,
         settings,
         equalizer,
@@ -1971,6 +2101,8 @@ fn main() {
         equalizer_open: false,
         is_quitting: false,
         update_ui: None,
+        network_problem: None,
+        network_checking: false,
         media_hotkeys_registered: media_hotkeys_registered_initial,
         sleep_counter: Arc::new(AtomicU64::new(0)),
         sleep_active: false,
@@ -2132,6 +2264,30 @@ fn main() {
                 UserEvent::Equalizer(message) => {
                     handle_equalizer_message(&mut state, message);
                 }
+                UserEvent::Network(action) => {
+                    handle_network_action(&mut state, &action, &proxy);
+                }
+                UserEvent::InternetCheckResult { manual, result } => match result {
+                    Ok(()) => {
+                        state.network_checking = false;
+                        if manual {
+                            state.network_problem = None;
+                            sync_network_overlay(&state);
+                            hide_network_overlay(&state);
+                            let _ = state.webview.evaluate_script(
+                                "window.location.href = 'https://music.youtube.com/';",
+                            );
+                        }
+                    }
+                    Err(problem) => {
+                        state.network_checking = false;
+                        state.network_problem = Some(problem);
+                        sync_network_overlay(&state);
+                        if manual || state.window.is_visible() {
+                            show_network_overlay(&state);
+                        }
+                    }
+                },
                 UserEvent::UpdateCheckResult { manual, result } => match result {
                     Ok(Some(info)) => {
                         start_update_download(&mut state, info, &proxy);
