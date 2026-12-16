@@ -423,8 +423,27 @@ impl PresenceState {
                             None,
                         ));
                     }
+                    let visual_changed = self
+                        .old
+                        .as_ref()
+                        .map(|old| {
+                            old.shuffle_on != data.shuffle_on
+                                || old.repeat_mode != data.repeat_mode
+                                || old.image_url != data.image_url
+                                || old.song_url != data.song_url
+                        })
+                        .unwrap_or(true);
                     self.last_sample_ms = None;
-                    self.old = Some(data);
+                    self.old = Some(data.clone());
+                    if visual_changed {
+                        return Some(build_activity(
+                            &data,
+                            show_music_button,
+                            show_ad_button,
+                            true,
+                            None,
+                        ));
+                    }
                 }
                 return None;
             }
@@ -739,6 +758,46 @@ mod tests {
             .expect("resumed activity");
         assert!(!state.paused);
         assert!(resumed_activity.get("timestamps").is_some());
+    }
+
+    #[test]
+    fn paused_mode_change_refreshes_badge() {
+        let mut state = PresenceState::new();
+        let mut data = sample_data("Song", "Artist", 10.0, 200.0);
+        data.is_playing = Some(true);
+        let initial = state
+            .handle_music(data.clone(), true, true, false)
+            .expect("initial activity");
+        assert!(initial.get("timestamps").is_some());
+
+        let mut paused = data.clone();
+        paused.is_playing = Some(false);
+        paused.repeat_mode = "ONE".to_string();
+        let paused_activity = state
+            .handle_music(paused.clone(), true, true, false)
+            .expect("paused activity");
+        assert!(paused_activity.get("timestamps").is_none());
+        assert_eq!(
+            paused_activity["assets"]["small_image"],
+            SMALL_IMAGE_REPEAT_ONE
+        );
+
+        let mut paused_shuffle = paused.clone();
+        paused_shuffle.repeat_mode = "NONE".to_string();
+        paused_shuffle.shuffle_on = true;
+        let updated = state
+            .handle_music(paused_shuffle.clone(), true, true, false)
+            .expect("paused badge update");
+        assert!(updated.get("timestamps").is_none());
+        assert_eq!(updated["assets"]["small_image"], SMALL_IMAGE_SHUFFLE);
+        assert_eq!(updated["assets"]["small_text"], "Shuffle on");
+
+        // Identical paused samples still collapse to no update.
+        assert!(
+            state
+                .handle_music(paused_shuffle, true, true, false)
+                .is_none()
+        );
     }
 
     #[test]

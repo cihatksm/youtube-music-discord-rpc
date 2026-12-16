@@ -307,9 +307,9 @@ window.addEventListener('DOMContentLoaded', () => {
                 }
 
                 if (typeof bar.repeatMode === 'string') {
-                    const mode = bar.repeatMode.toUpperCase();
-                    if (mode.includes('ONE') || mode.includes('SINGLE')) repeatMode = 'ONE';
-                    else if (mode.includes('ALL') || mode.includes('LIST')) repeatMode = 'ALL';
+                    const mode = bar.repeatMode.trim().toUpperCase();
+                    if (mode === 'ONE' || mode === 'SINGLE') repeatMode = 'ONE';
+                    else if (mode === 'ALL' || mode === 'LIST' || mode === 'PLAYLIST') repeatMode = 'ALL';
                     else repeatMode = 'NONE';
                 } else {
                     const repeatEl = bar.querySelector('.repeat button') || bar.querySelector('.repeat');
