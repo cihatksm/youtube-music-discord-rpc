@@ -39,23 +39,34 @@ window.addEventListener('DOMContentLoaded', () => {
         }
     };
 
-    // Web Audio equalizer applied to the YouTube Music media element.
-    const EQ_STORAGE_KEY = 'ytm_rpc_equalizer_v1';
+    // Web Audio engine: 10-band EQ + preamp + volume boost + mono + normalization.
+    const AUDIO_STORAGE_KEY = 'ytm_rpc_audio_v2';
     const EQ_BAND_DEFS = [
-        { type: 'lowshelf', frequency: 60 },
-        { type: 'peaking', frequency: 230, Q: 1 },
-        { type: 'peaking', frequency: 910, Q: 1 },
-        { type: 'peaking', frequency: 3600, Q: 1 },
-        { type: 'highshelf', frequency: 14000 }
+        { type: 'lowshelf', frequency: 31 },
+        { type: 'peaking', frequency: 62, Q: 1.1 },
+        { type: 'peaking', frequency: 125, Q: 1.1 },
+        { type: 'peaking', frequency: 250, Q: 1.1 },
+        { type: 'peaking', frequency: 500, Q: 1.1 },
+        { type: 'peaking', frequency: 1000, Q: 1.1 },
+        { type: 'peaking', frequency: 2000, Q: 1.1 },
+        { type: 'peaking', frequency: 4000, Q: 1.1 },
+        { type: 'peaking', frequency: 8000, Q: 1.1 },
+        { type: 'highshelf', frequency: 16000 }
     ];
     const INITIAL_EQUALIZER = JSON.parse(atob('{{EQUALIZER_INITIAL_B64}}') || '{}');
 
+    const clampNumber = (value, min, max, fallback) => {
+        const n = Number(value);
+        return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+    };
+
+    const dbToLinear = (db) => Math.pow(10, (Number(db) || 0) / 20);
+
     const sanitizeEqBands = (bands) => {
-        const out = [0, 0, 0, 0, 0];
+        const out = new Array(EQ_BAND_DEFS.length).fill(0);
         if (Array.isArray(bands)) {
             for (let i = 0; i < out.length; i++) {
-                const value = Number(bands[i]);
-                out[i] = Number.isFinite(value) ? Math.max(-12, Math.min(12, value)) : 0;
+                out[i] = clampNumber(bands[i], -12, 12, 0);
             }
         }
         return out;
@@ -66,13 +77,17 @@ window.addEventListener('DOMContentLoaded', () => {
         return {
             enabled: !!cfg.enabled,
             preset: typeof cfg.preset === 'string' && cfg.preset ? cfg.preset : 'flat',
-            bands: sanitizeEqBands(cfg.bands)
+            bands: sanitizeEqBands(cfg.bands),
+            preamp: clampNumber(cfg.preamp, -12, 12, 0),
+            boost: clampNumber(cfg.boost, 1, 2, 1),
+            mono: !!cfg.mono,
+            normalization: !!cfg.normalization
         };
     };
 
     const readStoredEq = () => {
         try {
-            const raw = localStorage.getItem(EQ_STORAGE_KEY);
+            const raw = localStorage.getItem(AUDIO_STORAGE_KEY);
             if (raw) return normalizeEqConfig(JSON.parse(raw));
         } catch (e) {
             // ignore storage errors
@@ -80,129 +95,252 @@ window.addEventListener('DOMContentLoaded', () => {
         return null;
     };
 
-    const eqState = {
+    const audioState = {
         enabled: false,
         preset: 'flat',
-        bands: [0, 0, 0, 0, 0],
+        bands: new Array(EQ_BAND_DEFS.length).fill(0),
+        preamp: 0,
+        boost: 1,
+        mono: false,
+        normalization: false,
         ctx: null,
         filters: [],
+        preampGain: null,
+        boostGain: null,
+        analyser: null,
+        analyserBuf: null,
+        normalizerGain: null,
+        limiter: null,
         sources: new WeakMap(),
         source: null,
         mediaEl: null,
-        failed: false
+        failed: false,
+        normalizerTimer: null
+    };
+
+    const applyAudioConfigToState = (normalized) => {
+        audioState.enabled = normalized.enabled;
+        audioState.preset = normalized.preset;
+        audioState.bands = normalized.bands.slice();
+        audioState.preamp = normalized.preamp;
+        audioState.boost = normalized.boost;
+        audioState.mono = normalized.mono;
+        audioState.normalization = normalized.normalization;
     };
 
     const initialEq = readStoredEq() || normalizeEqConfig(INITIAL_EQUALIZER);
-    if (initialEq) {
-        eqState.enabled = initialEq.enabled;
-        eqState.preset = initialEq.preset;
-        eqState.bands = initialEq.bands.slice();
-    }
+    if (initialEq) applyAudioConfigToState(initialEq);
 
-    const applyEqGains = () => {
-        if (!eqState.ctx) return;
-        const now = eqState.ctx.currentTime;
-        for (let i = 0; i < eqState.filters.length; i++) {
-            const gain = eqState.enabled ? (eqState.bands[i] || 0) : 0;
-            const param = eqState.filters[i].gain;
+    const audioNeedsGraph = () => {
+        return audioState.enabled || audioState.boost > 1.001 || audioState.mono || audioState.normalization;
+    };
+
+    const applyAudioGains = () => {
+        if (!audioState.ctx) return;
+        const now = audioState.ctx.currentTime;
+        for (let i = 0; i < audioState.filters.length; i++) {
+            const gain = audioState.enabled ? (audioState.bands[i] || 0) : 0;
             try {
-                param.setTargetAtTime(gain, now, 0.02);
+                audioState.filters[i].gain.setTargetAtTime(gain, now, 0.02);
             } catch (e) {
-                param.value = gain;
+                audioState.filters[i].gain.value = gain;
             }
+        }
+        try {
+            audioState.preampGain.gain.setTargetAtTime(
+                audioState.enabled ? dbToLinear(audioState.preamp) : 1,
+                now,
+                0.02
+            );
+            audioState.boostGain.gain.setTargetAtTime(
+                Math.max(1, audioState.boost),
+                now,
+                0.02
+            );
+            const stereoGain = audioState.mono ? 0 : 1;
+            const monoGain = audioState.mono ? 0.5 : 0;
+            audioState.stereoL.gain.setTargetAtTime(stereoGain, now, 0.02);
+            audioState.stereoR.gain.setTargetAtTime(stereoGain, now, 0.02);
+            audioState.monoL.gain.setTargetAtTime(monoGain, now, 0.02);
+            audioState.monoR.gain.setTargetAtTime(monoGain, now, 0.02);
+            if (!audioState.normalization && audioState.normalizerGain) {
+                audioState.normalizerGain.gain.setTargetAtTime(1, now, 0.08);
+            }
+        } catch (e) {
+            // ignore
         }
     };
 
-    const ensureEqGraph = () => {
-        if (!eqState.enabled || eqState.failed) return;
+    const updateNormalizer = () => {
+        if (!audioState.ctx || !audioState.analyser || !audioState.normalizerGain) return;
+        if (!audioState.normalization) return;
+        try {
+            const buf = audioState.analyserBuf;
+            audioState.analyser.getFloatTimeDomainData(buf);
+            let sum = 0;
+            for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+            const rms = Math.sqrt(sum / buf.length);
+            const now = audioState.ctx.currentTime;
+            let desired = 1;
+            if (rms > 0.0008) {
+                desired = clampNumber(0.13 / rms, 0.35, 1.9, 1);
+            }
+            const current = audioState.normalizerGain.gain.value || 1;
+            const next = current + (desired - current) * 0.16;
+            audioState.normalizerGain.gain.setTargetAtTime(next, now, 0.12);
+        } catch (e) {
+            // ignore analyser errors
+        }
+    };
+
+    const createAudioGraph = () => {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) {
+            audioState.failed = true;
+            return false;
+        }
+        try {
+            const ctx = new Ctx();
+            audioState.ctx = ctx;
+
+            const filters = EQ_BAND_DEFS.map((def) => {
+                const filter = ctx.createBiquadFilter();
+                filter.type = def.type;
+                filter.frequency.value = def.frequency;
+                if (def.Q) filter.Q.value = def.Q;
+                filter.gain.value = 0;
+                return filter;
+            });
+            for (let i = 0; i < filters.length - 1; i++) filters[i].connect(filters[i + 1]);
+            audioState.filters = filters;
+
+            const preampGain = ctx.createGain();
+            const boostGain = ctx.createGain();
+            const normalizerGain = ctx.createGain();
+            const analyser = ctx.createAnalyser();
+            analyser.fftSize = 2048;
+            analyser.smoothingTimeConstant = 0.4;
+
+            const splitter = ctx.createChannelSplitter(2);
+            const merger = ctx.createChannelMerger(2);
+            const stereoL = ctx.createGain();
+            const stereoR = ctx.createGain();
+            const monoL = ctx.createGain();
+            const monoR = ctx.createGain();
+            stereoL.gain.value = 1;
+            stereoR.gain.value = 1;
+            monoL.gain.value = 0;
+            monoR.gain.value = 0;
+
+            const limiter = ctx.createDynamicsCompressor();
+            limiter.threshold.value = -1;
+            limiter.knee.value = 0;
+            limiter.ratio.value = 20;
+            limiter.attack.value = 0.003;
+            limiter.release.value = 0.25;
+
+            filters[filters.length - 1].connect(preampGain);
+            preampGain.connect(boostGain);
+            boostGain.connect(normalizerGain);
+            boostGain.connect(analyser);
+            normalizerGain.connect(splitter);
+
+            splitter.connect(stereoL, 0);
+            splitter.connect(stereoR, 1);
+            splitter.connect(monoL, 0);
+            splitter.connect(monoR, 1);
+
+            stereoL.connect(merger, 0, 0);
+            stereoR.connect(merger, 0, 1);
+            monoL.connect(merger, 0, 0);
+            monoL.connect(merger, 0, 1);
+            monoR.connect(merger, 0, 0);
+            monoR.connect(merger, 0, 1);
+
+            merger.connect(limiter);
+            limiter.connect(ctx.destination);
+
+            audioState.preampGain = preampGain;
+            audioState.boostGain = boostGain;
+            audioState.normalizerGain = normalizerGain;
+            audioState.analyser = analyser;
+            audioState.analyserBuf = new Float32Array(analyser.fftSize);
+            audioState.limiter = limiter;
+            audioState.stereoL = stereoL;
+            audioState.stereoR = stereoR;
+            audioState.monoL = monoL;
+            audioState.monoR = monoR;
+            audioState.normalizerTimer = setInterval(updateNormalizer, 120);
+            return true;
+        } catch (e) {
+            audioState.failed = true;
+            return false;
+        }
+    };
+
+    const ensureAudioGraph = () => {
+        if (!audioNeedsGraph() || audioState.failed) return;
         const mediaEl = getMainMediaElement();
         if (!mediaEl) return;
 
-        if (!eqState.ctx) {
-            const Ctx = window.AudioContext || window.webkitAudioContext;
-            if (!Ctx) {
-                eqState.failed = true;
-                return;
-            }
-            try {
-                eqState.ctx = new Ctx();
-                const filters = EQ_BAND_DEFS.map((def) => {
-                    const filter = eqState.ctx.createBiquadFilter();
-                    filter.type = def.type;
-                    filter.frequency.value = def.frequency;
-                    if (def.Q) filter.Q.value = def.Q;
-                    filter.gain.value = 0;
-                    return filter;
-                });
-                for (let i = 0; i < filters.length - 1; i++) {
-                    filters[i].connect(filters[i + 1]);
-                }
-                filters[filters.length - 1].connect(eqState.ctx.destination);
-                eqState.filters = filters;
-            } catch (e) {
-                eqState.failed = true;
-                return;
-            }
-        }
+        if (!audioState.ctx && !createAudioGraph()) return;
 
-        if (eqState.mediaEl !== mediaEl) {
-            let source = eqState.sources.get(mediaEl);
+        if (audioState.mediaEl !== mediaEl) {
+            let source = audioState.sources.get(mediaEl);
             if (!source) {
                 try {
-                    source = eqState.ctx.createMediaElementSource(mediaEl);
-                    eqState.sources.set(mediaEl, source);
+                    source = audioState.ctx.createMediaElementSource(mediaEl);
+                    audioState.sources.set(mediaEl, source);
                 } catch (e) {
                     return;
                 }
             }
             try {
-                if (eqState.source) eqState.source.disconnect();
+                if (audioState.source) audioState.source.disconnect();
             } catch (e) {
                 // ignore
             }
             try {
-                source.connect(eqState.filters[0]);
+                source.connect(audioState.filters[0]);
             } catch (e) {
                 return;
             }
-            eqState.source = source;
-            eqState.mediaEl = mediaEl;
+            audioState.source = source;
+            audioState.mediaEl = mediaEl;
             mediaEl.addEventListener('play', () => {
-                if (eqState.enabled) ensureEqGraph();
+                if (audioNeedsGraph()) ensureAudioGraph();
             });
         }
 
         try {
-            if (eqState.ctx.state === 'suspended') {
-                eqState.ctx.resume().catch(() => {});
+            if (audioState.ctx.state === 'suspended') {
+                audioState.ctx.resume().catch(() => {});
             }
         } catch (e) {
-            // ignore resume errors
+            // ignore
         }
-        applyEqGains();
+        applyAudioGains();
     };
 
     window.applyEqualizer = function (cfg) {
         const normalized = normalizeEqConfig(cfg);
         if (!normalized) return;
         try {
-            localStorage.setItem(EQ_STORAGE_KEY, JSON.stringify(normalized));
+            localStorage.setItem(AUDIO_STORAGE_KEY, JSON.stringify(normalized));
         } catch (e) {
             // ignore storage errors
         }
-        eqState.enabled = normalized.enabled;
-        eqState.preset = normalized.preset;
-        eqState.bands = normalized.bands.slice();
-        if (eqState.enabled) {
-            ensureEqGraph();
-        } else {
-            applyEqGains();
-            if (eqState.ctx && eqState.ctx.state === 'suspended') {
-                try {
-                    eqState.ctx.resume().catch(() => {});
-                } catch (e) {
-                    // ignore
+        applyAudioConfigToState(normalized);
+        if (audioNeedsGraph()) {
+            ensureAudioGraph();
+        } else if (audioState.ctx) {
+            applyAudioGains();
+            try {
+                if (audioState.ctx.state === 'suspended') {
+                    audioState.ctx.resume().catch(() => {});
                 }
+            } catch (e) {
+                // ignore
             }
         }
     };
@@ -644,7 +782,7 @@ window.addEventListener('DOMContentLoaded', () => {
             media.addEventListener('timeupdate', () => throttled(() => updateFromAudio(false), 800));
             media.addEventListener('play', () => {
                 setTimeout(() => updateFromAudio(true), 120);
-                if (eqState.enabled) ensureEqGraph();
+                if (audioNeedsGraph()) ensureAudioGraph();
             });
             media.addEventListener('playing', () => setTimeout(() => updateFromAudio(true), 120));
             media.addEventListener('pause', () => setTimeout(() => updateFromAudio(true), 120));
@@ -653,7 +791,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
             // Initial push
             updateFromAudio(false);
-            if (eqState.enabled) setTimeout(ensureEqGraph, 80);
+            if (audioNeedsGraph()) setTimeout(ensureAudioGraph, 80);
         } catch (e) {
             // ignore
         }
@@ -734,10 +872,10 @@ window.addEventListener('DOMContentLoaded', () => {
                 sendIfChanged(getMusicDetails(), true);
             }
             attachAudioListeners();
-            if (eqState.enabled) ensureEqGraph();
+            if (audioNeedsGraph()) ensureAudioGraph();
         } catch (err) {
             // Silently fail to keep interval running
         }
     }, 1500);
-    if (eqState.enabled) ensureEqGraph();
+    if (audioNeedsGraph()) ensureAudioGraph();
 });

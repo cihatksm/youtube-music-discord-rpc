@@ -1,6 +1,6 @@
 [package]
 name = "ytmusic-discord-rpc"
-version = "1.0.4"
+version = "1.0.5"
 edition = "2024"
 description = "Displays your currently playing YouTube Music tracks as Discord Rich Presence"
 license = "MIT"
@@ -12,10 +12,12 @@ name = "ytmusic-discord-rpc"
 path = "src/main.rs"
 
 [dependencies]
+arboard = "3.6"
 base64 = "0.23.1"
 global-hotkey = "0.11.0"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 muda = "0.22.2"
+open = "5.4.5"
 rfd = "0.18.0"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
@@ -26,6 +28,8 @@ wry = "0.58.2"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.101.0", features = [
+    "Data_Xml_Dom",
+    "UI_Notifications",
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
     "Win32_System_Com",

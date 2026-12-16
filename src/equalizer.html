@@ -5,28 +5,88 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Equalizer</title>
 <style>
-  :root { color-scheme: dark; }
+  :root {
+    color-scheme: dark;
+    --bg: #090909;
+    --bg-elev: #111111;
+    --bg-elev2: #141414;
+    --bg-hover: #1f1f1f;
+    --border: #222222;
+    --border-soft: #1b1b1b;
+    --border-strong: #2f2f2f;
+    --text: #e8e8e8;
+    --text-strong: #f2f2f2;
+    --muted: #808080;
+    --muted2: #a3a3a3;
+    --accent: #ededed;
+    --accent-text: #111111;
+  }
+  :root[data-theme="obsidian"] {
+    --bg: #000000;
+    --bg-elev: #0a0a0a;
+    --bg-elev2: #0e0e0e;
+    --bg-hover: #171717;
+    --border: #1a1a1a;
+    --border-soft: #141414;
+    --border-strong: #272727;
+    --text: #e9e9e9;
+    --text-strong: #ffffff;
+    --muted: #777777;
+    --muted2: #9a9a9a;
+    --accent: #e6e6e6;
+    --accent-text: #0a0a0a;
+  }
+  :root[data-theme="slate"] {
+    --bg: #101214;
+    --bg-elev: #16191c;
+    --bg-elev2: #1b1f23;
+    --bg-hover: #242a30;
+    --border: #283038;
+    --border-soft: #1f262c;
+    --border-strong: #38434d;
+    --text: #e4e9ee;
+    --text-strong: #ffffff;
+    --muted: #84909b;
+    --muted2: #a8b3bd;
+    --accent: #dfe7ed;
+    --accent-text: #101214;
+  }
+  :root[data-theme="ivory"] {
+    color-scheme: light;
+    --bg: #f3f3f0;
+    --bg-elev: #ffffff;
+    --bg-elev2: #ecece8;
+    --bg-hover: #e2e2dd;
+    --border: #d7d7d1;
+    --border-soft: #e4e4df;
+    --border-strong: #bdbdb6;
+    --text: #1d1d1c;
+    --text-strong: #000000;
+    --muted: #6b6b66;
+    --muted2: #454541;
+    --accent: #1a1a19;
+    --accent-text: #f5f5f2;
+  }
   * { box-sizing: border-box; }
   html, body {
     margin: 0;
     padding: 0;
     width: 100%;
     height: 100%;
-    background: #090909;
-    color: #e8e8e8;
+    background: var(--bg);
+    color: var(--text);
     font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
     font-size: 14px;
   }
-  body { overflow-y: auto; background: #090909; }
+  body { overflow-y: auto; background: var(--bg); }
   ::-webkit-scrollbar { width: 10px; }
   ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.14);
+    background: color-mix(in srgb, var(--text) 14%, transparent);
     border-radius: 999px;
     border: 2px solid transparent;
     background-clip: padding-box;
   }
-  ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.24); background-clip: padding-box; border: 2px solid transparent; }
   .page {
     max-width: 900px;
     margin: 0 auto;
@@ -44,22 +104,22 @@
     width: 40px;
     height: 40px;
     border-radius: 10px;
-    background: #141414;
-    border: 1px solid #262626;
+    background: var(--bg-elev2);
+    border: 1px solid var(--border);
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #bdbdbd;
+    color: var(--muted2);
     flex: 0 0 auto;
   }
   .icon-badge svg { width: 20px; height: 20px; }
-  h1 { margin: 0; font-size: 21px; font-weight: 600; letter-spacing: 0.1px; }
-  .subtitle { margin: 4px 0 0; color: #858585; font-size: 12.5px; }
+  h1 { margin: 0; font-size: 21px; font-weight: 600; letter-spacing: 0.1px; color: var(--text-strong); }
+  .subtitle { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; }
   .close-btn {
     appearance: none;
-    border: 1px solid #262626;
-    background: #141414;
-    color: #c4c4c4;
+    border: 1px solid var(--border);
+    background: var(--bg-elev2);
+    color: var(--muted2);
     width: 36px;
     height: 36px;
     border-radius: 8px;
@@ -70,12 +130,12 @@
     transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     flex: 0 0 auto;
   }
-  .close-btn:hover { background: #242424; border-color: #3a3a3a; color: #fff; }
+  .close-btn:hover { background: var(--bg-hover); border-color: var(--border-strong); color: var(--text-strong); }
   .close-btn svg { width: 16px; height: 16px; }
   .content { display: flex; flex-direction: column; gap: 14px; }
   .card {
-    background: #111111;
-    border: 1px solid #222222;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
     border-radius: 12px;
     padding: 20px 22px;
   }
@@ -92,9 +152,9 @@
     margin: 0 0 4px;
     font-size: 15px;
     font-weight: 600;
-    color: #ededed;
+    color: var(--text-strong);
   }
-  .card-head p { margin: 0; color: #808080; font-size: 12.5px; line-height: 1.45; }
+  .card-head p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
   .row {
     display: flex;
     align-items: center;
@@ -103,16 +163,16 @@
     padding: 4px 0;
   }
   .row-label { min-width: 0; }
-  .row-title { font-size: 13.5px; font-weight: 550; color: #e6e6e6; }
-  .hint { margin-top: 3px; font-size: 12px; color: #7a7a7a; line-height: 1.4; }
+  .row-title { font-size: 13.5px; font-weight: 550; color: var(--text); }
+  .hint { margin-top: 3px; font-size: 12px; color: var(--muted); line-height: 1.4; }
   .switch { position: relative; width: 44px; height: 24px; flex: 0 0 auto; cursor: pointer; }
   .switch input { position: absolute; opacity: 0; pointer-events: none; }
   .slider {
     position: absolute;
     inset: 0;
     border-radius: 999px;
-    background: #242424;
-    border: 1px solid #333333;
+    background: var(--bg-hover);
+    border: 1px solid var(--border-strong);
     transition: background 0.18s ease, border-color 0.18s ease;
   }
   .slider::after {
@@ -123,12 +183,12 @@
     top: 2px;
     left: 2px;
     border-radius: 50%;
-    background: #a3a3a3;
+    background: var(--muted2);
     transition: transform 0.18s ease, background 0.18s ease;
   }
-  .switch input:checked + .slider { background: #d9d9d9; border-color: #e5e5e5; }
-  .switch input:checked + .slider::after { transform: translateX(20px); background: #111111; }
-  .switch input:focus-visible + .slider { outline: 2px solid #8a8a8a; outline-offset: 2px; }
+  .switch input:checked + .slider { background: var(--accent); border-color: var(--accent); }
+  .switch input:checked + .slider::after { transform: translateX(20px); background: var(--accent-text); }
+  .switch input:focus-visible + .slider { outline: 2px solid var(--muted); outline-offset: 2px; }
   .presets { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip {
     appearance: none;
@@ -137,23 +197,23 @@
     gap: 8px;
     padding: 8px 13px;
     border-radius: 8px;
-    border: 1px solid #2a2a2a;
+    border: 1px solid var(--border-strong);
     background: transparent;
-    color: #a3a3a3;
+    color: var(--muted2);
     font-family: inherit;
     font-size: 12.5px;
     cursor: pointer;
     transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     white-space: nowrap;
   }
-  .chip:hover { background: #191919; color: #dcdcdc; }
-  .chip.active { background: #1a1a1a; border-color: #5a5a5a; color: #ffffff; }
-  .chip:focus-visible { outline: 2px solid #8a8a8a; outline-offset: 2px; }
+  .chip:hover { background: var(--bg-hover); color: var(--text-strong); }
+  .chip.active { background: var(--bg-hover); border-color: var(--border-strong); color: var(--text-strong); }
+  .chip:focus-visible { outline: 2px solid var(--muted); outline-offset: 2px; }
   .mini-btn {
     appearance: none;
-    border: 1px solid #2f2f2f;
-    background: #161616;
-    color: #d0d0d0;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-elev2);
+    color: var(--text);
     padding: 7px 12px;
     border-radius: 8px;
     font-family: inherit;
@@ -164,28 +224,42 @@
     white-space: nowrap;
     flex: 0 0 auto;
   }
-  .mini-btn:hover { background: #222222; border-color: #454545; color: #ffffff; }
-  .mini-btn:focus-visible { outline: 2px solid #8a8a8a; outline-offset: 2px; }
+  .mini-btn:hover { background: var(--bg-hover); border-color: var(--border-strong); color: var(--text-strong); }
+  .mini-btn:focus-visible { outline: 2px solid var(--muted); outline-offset: 2px; }
   .bands { display: flex; flex-direction: column; }
   .band-row {
     display: grid;
     grid-template-columns: 150px minmax(120px, 1fr) 64px;
     align-items: center;
     gap: 18px;
-    padding: 13px 0;
-    border-top: 1px solid #1b1b1b;
+    padding: 10px 0;
+    border-top: 1px solid var(--border-soft);
   }
   .band-row:first-child { border-top: none; padding-top: 2px; }
   .band-row:last-child { padding-bottom: 2px; }
   .band-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .band-name { font-size: 13px; font-weight: 550; color: #e6e6e6; }
-  .band-freq { font-size: 11.5px; color: #757575; }
+  .band-name { font-size: 13px; font-weight: 550; color: var(--text); }
+  .band-freq { font-size: 11.5px; color: var(--muted); }
   .band-value {
     font-size: 12.5px;
     font-variant-numeric: tabular-nums;
-    color: #bdbdbd;
+    color: var(--muted2);
     text-align: right;
     white-space: nowrap;
+  }
+  .output-row {
+    display: grid;
+    grid-template-columns: 230px minmax(120px, 1fr) 70px;
+    align-items: center;
+    gap: 18px;
+    padding: 12px 0;
+    border-top: 1px solid var(--border-soft);
+  }
+  .output-row:first-child { border-top: none; padding-top: 2px; }
+  .output-row.toggle-output {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
   }
   input[type="range"].eq-slider {
     -webkit-appearance: none;
@@ -193,9 +267,12 @@
     width: 100%;
     height: 4px;
     border-radius: 999px;
-    background: linear-gradient(90deg, #1d1d1d 0%, #1d1d1d 49%, #4a4a4a 49%, #4a4a4a 51%, #1d1d1d 51%, #1d1d1d 100%);
+    background: linear-gradient(90deg, var(--border-soft) 0%, var(--border-soft) 49%, var(--muted) 49%, var(--muted) 51%, var(--border-soft) 51%, var(--border-soft) 100%);
     outline: none;
     cursor: pointer;
+  }
+  input[type="range"].eq-slider.plain-track {
+    background: var(--border-soft);
   }
   input[type="range"].eq-slider::-webkit-slider-thumb {
     -webkit-appearance: none;
@@ -203,17 +280,16 @@
     width: 16px;
     height: 16px;
     border-radius: 50%;
-    background: #e8e8e8;
-    border: 2px solid #111111;
-    box-shadow: 0 0 0 1px #5a5a5a;
+    background: var(--text-strong);
+    border: 2px solid var(--bg-elev);
+    box-shadow: 0 0 0 1px var(--muted);
     cursor: pointer;
     transition: background 0.15s ease, box-shadow 0.15s ease;
   }
-  input[type="range"].eq-slider:hover::-webkit-slider-thumb { background: #ffffff; }
-  input[type="range"].eq-slider:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px #9a9a9a; }
+  input[type="range"].eq-slider:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--muted2); }
   .footer-note {
     margin: 4px 2px 0;
-    color: #757575;
+    color: var(--muted);
     font-size: 12px;
     display: flex;
     align-items: center;
@@ -224,11 +300,14 @@
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: #8a8a8a;
+    background: var(--muted);
   }
   @media (max-width: 640px) {
     .page { padding: 22px 16px 36px; }
     .band-row { grid-template-columns: 110px minmax(80px, 1fr) 54px; gap: 12px; }
+    .output-row { grid-template-columns: 120px minmax(80px, 1fr) 56px; gap: 12px; }
+    .row { flex-direction: column; align-items: flex-start; gap: 12px; }
+    .output-row.toggle-output { flex-direction: row; align-items: center; }
   }
 </style>
 </head>
@@ -289,32 +368,100 @@
           </div>
           <button class="mini-btn" type="button" id="resetBtn">Reset</button>
         </div>
-        <div class="bands">
+        <div class="bands" id="bands">
           <div class="band-row">
-            <div class="band-info"><span class="band-name" id="bandBass">Bass</span><span class="band-freq">60 Hz</span></div>
-            <input class="eq-slider" type="range" min="-12" max="12" step="1" value="0" data-band="0" id="band0" aria-label="Bass 60 Hz">
+            <div class="band-info"><span class="band-name" id="bandName0">Sub Bass</span><span class="band-freq">31 Hz</span></div>
+            <input class="eq-slider" type="range" min="-12" max="12" step="1" value="0" data-band="0" id="band0" aria-label="Sub Bass 31 Hz">
             <span class="band-value" id="bandValue0">0 dB</span>
           </div>
           <div class="band-row">
-            <div class="band-info"><span class="band-name" id="bandLowMid">Low Mid</span><span class="band-freq">230 Hz</span></div>
-            <input class="eq-slider" type="range" min="-12" max="12" step="1" value="0" data-band="1" id="band1" aria-label="Low Mid 230 Hz">
+            <div class="band-info"><span class="band-name" id="bandName1">Bass</span><span class="band-freq">62 Hz</span></div>
+            <input class="eq-slider" type="range" min="-12" max="12" step="1" value="0" data-band="1" id="band1" aria-label="Bass 62 Hz">
             <span class="band-value" id="bandValue1">0 dB</span>
           </div>
           <div class="band-row">
-            <div class="band-info"><span class="band-name" id="bandMid">Mid</span><span class="band-freq">910 Hz</span></div>
-            <input class="eq-slider" type="range" min="-12" max="12" step="1" value="0" data-band="2" id="band2" aria-label="Mid 910 Hz">
+            <div class="band-info"><span class="band-name" id="bandName2">Low Bass</span><span class="band-freq">125 Hz</span></div>
+            <input class="eq-slider" type="range" min="-12" max="12" step="1" value="0" data-band="2" id="band2" aria-label="Low Bass 125 Hz">
             <span class="band-value" id="bandValue2">0 dB</span>
           </div>
           <div class="band-row">
-            <div class="band-info"><span class="band-name" id="bandHighMid">High Mid</span><span class="band-freq">3.6 kHz</span></div>
-            <input class="eq-slider" type="range" min="-12" max="12" step="1" value="0" data-band="3" id="band3" aria-label="High Mid 3.6 kHz">
+            <div class="band-info"><span class="band-name" id="bandName3">Low Mid</span><span class="band-freq">250 Hz</span></div>
+            <input class="eq-slider" type="range" min="-12" max="12" step="1" value="0" data-band="3" id="band3" aria-label="Low Mid 250 Hz">
             <span class="band-value" id="bandValue3">0 dB</span>
           </div>
           <div class="band-row">
-            <div class="band-info"><span class="band-name" id="bandTreble">Treble</span><span class="band-freq">14 kHz</span></div>
-            <input class="eq-slider" type="range" min="-12" max="12" step="1" value="0" data-band="4" id="band4" aria-label="Treble 14 kHz">
+            <div class="band-info"><span class="band-name" id="bandName4">Mid Low</span><span class="band-freq">500 Hz</span></div>
+            <input class="eq-slider" type="range" min="-12" max="12" step="1" value="0" data-band="4" id="band4" aria-label="Mid Low 500 Hz">
             <span class="band-value" id="bandValue4">0 dB</span>
           </div>
+          <div class="band-row">
+            <div class="band-info"><span class="band-name" id="bandName5">Mid</span><span class="band-freq">1 kHz</span></div>
+            <input class="eq-slider" type="range" min="-12" max="12" step="1" value="0" data-band="5" id="band5" aria-label="Mid 1 kHz">
+            <span class="band-value" id="bandValue5">0 dB</span>
+          </div>
+          <div class="band-row">
+            <div class="band-info"><span class="band-name" id="bandName6">High Mid</span><span class="band-freq">2 kHz</span></div>
+            <input class="eq-slider" type="range" min="-12" max="12" step="1" value="0" data-band="6" id="band6" aria-label="High Mid 2 kHz">
+            <span class="band-value" id="bandValue6">0 dB</span>
+          </div>
+          <div class="band-row">
+            <div class="band-info"><span class="band-name" id="bandName7">Presence</span><span class="band-freq">4 kHz</span></div>
+            <input class="eq-slider" type="range" min="-12" max="12" step="1" value="0" data-band="7" id="band7" aria-label="Presence 4 kHz">
+            <span class="band-value" id="bandValue7">0 dB</span>
+          </div>
+          <div class="band-row">
+            <div class="band-info"><span class="band-name" id="bandName8">Brilliance</span><span class="band-freq">8 kHz</span></div>
+            <input class="eq-slider" type="range" min="-12" max="12" step="1" value="0" data-band="8" id="band8" aria-label="Brilliance 8 kHz">
+            <span class="band-value" id="bandValue8">0 dB</span>
+          </div>
+          <div class="band-row">
+            <div class="band-info"><span class="band-name" id="bandName9">Air</span><span class="band-freq">16 kHz</span></div>
+            <input class="eq-slider" type="range" min="-12" max="12" step="1" value="0" data-band="9" id="band9" aria-label="Air 16 kHz">
+            <span class="band-value" id="bandValue9">0 dB</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 id="outputTitle">Output</h2>
+          <p id="outputDesc">Control preamp, volume boost and channel processing.</p>
+        </div>
+        <div class="output-row">
+          <div class="band-info">
+            <span class="row-title" id="preampLabel">Preamp</span>
+            <span class="hint" id="preampHint">Changes the input level before the bands.</span>
+          </div>
+          <input class="eq-slider" type="range" min="-12" max="12" step="1" value="0" id="preamp" aria-label="Preamp">
+          <span class="band-value" id="preampValue">0 dB</span>
+        </div>
+        <div class="output-row">
+          <div class="band-info">
+            <span class="row-title" id="boostLabel">Volume boost</span>
+            <span class="hint" id="boostHint">Amplifies playback up to 200% with a limiter.</span>
+          </div>
+          <input class="eq-slider plain-track" type="range" min="100" max="200" step="5" value="100" id="boost" aria-label="Volume boost">
+          <span class="band-value" id="boostValue">100%</span>
+        </div>
+        <div class="output-row toggle-output">
+          <div class="row-label">
+            <div class="row-title" id="monoLabel">Mono audio</div>
+            <div class="hint" id="monoHint">Mix left and right channels into one.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="monoAudio">
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="output-row toggle-output">
+          <div class="row-label">
+            <div class="row-title" id="normalizationLabel">Audio normalization</div>
+            <div class="hint" id="normalizationHint">Smooths loudness differences between tracks.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="audioNormalization">
+            <span class="slider"></span>
+          </label>
         </div>
       </section>
 
@@ -343,12 +490,18 @@
           bandsTitle: 'Bands',
           bandsDesc: 'Boost or cut each frequency between -12 dB and +12 dB.',
           reset: 'Reset',
-          bandBass: 'Bass',
-          bandLowMid: 'Low Mid',
-          bandMid: 'Mid',
-          bandHighMid: 'High Mid',
-          bandTreble: 'Treble',
-          footerNote: 'Changes are saved automatically and applied instantly.'
+          outputTitle: 'Output',
+          outputDesc: 'Control preamp, volume boost and channel processing.',
+          preampLabel: 'Preamp',
+          preampHint: 'Changes the input level before the bands.',
+          boostLabel: 'Volume boost',
+          boostHint: 'Amplifies playback up to 200% with a limiter.',
+          monoLabel: 'Mono audio',
+          monoHint: 'Mix left and right channels into one.',
+          normalizationLabel: 'Audio normalization',
+          normalizationHint: 'Smooths loudness differences between tracks.',
+          footerNote: 'Changes are saved automatically and applied instantly.',
+          bands: ['Sub Bass', 'Bass', 'Low Bass', 'Low Mid', 'Mid Low', 'Mid', 'High Mid', 'Presence', 'Brilliance', 'Air']
         },
         tr: {
           title: 'Ekolayzer',
@@ -368,23 +521,30 @@
           bandsTitle: 'Bantlar',
           bandsDesc: 'Her frekansı -12 dB ile +12 dB arasında artırın veya azaltın.',
           reset: 'Sıfırla',
-          bandBass: 'Bas',
-          bandLowMid: 'Alt Orta',
-          bandMid: 'Orta',
-          bandHighMid: 'Üst Orta',
-          bandTreble: 'Tiz',
-          footerNote: 'Değişiklikler otomatik kaydedilir ve anında uygulanır.'
+          outputTitle: 'Çıkış',
+          outputDesc: 'Preamp, ses yükseltme ve kanal işlemeyi kontrol edin.',
+          preampLabel: 'Preamp',
+          preampHint: 'Bantlardan önce giriş seviyesini değiştirir.',
+          boostLabel: 'Ses yükseltme',
+          boostHint: 'Limiter ile çalımı %200’e kadar yükseltir.',
+          monoLabel: 'Mono ses',
+          monoHint: 'Sol ve sağ kanalları tek kanalda birleştirir.',
+          normalizationLabel: 'Ses normalizasyonu',
+          normalizationHint: 'Şarkılar arasındaki ses seviyesi farkını dengeler.',
+          footerNote: 'Değişiklikler otomatik kaydedilir ve anında uygulanır.',
+          bands: ['Sub Bas', 'Bas', 'Alt Bas', 'Alt Orta', 'Orta Alt', 'Orta', 'Üst Orta', 'Netlik', 'Parlaklık', 'Hava']
         }
       };
 
       const PRESETS = {
-        flat: [0, 0, 0, 0, 0],
-        bass: [7, 4, 1, 0, -2],
-        vocal: [-2, 0, 4, 3, 0],
-        pop: [3, 2, 0, 2, 3],
-        rock: [5, 2, -1, 3, 5],
-        treble: [-2, -1, 0, 4, 7]
+        flat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        bass: [3, 6, 5, 3, 1, 0, 0, -1, -1, -2],
+        vocal: [-2, -1, 0, 1, 3, 4, 3, 2, 0, -1],
+        pop: [2, 3, 2, 1, 0, 0, 1, 2, 3, 3],
+        rock: [4, 4, 2, 1, -1, -1, 1, 3, 4, 4],
+        treble: [-2, -2, -1, 0, 0, 0, 1, 3, 5, 6]
       };
+      const BAND_COUNT = 10;
 
       const els = {
         pageTitle: document.getElementById('pageTitle'),
@@ -405,20 +565,46 @@
         bandsTitle: document.getElementById('bandsTitle'),
         bandsDesc: document.getElementById('bandsDesc'),
         resetBtn: document.getElementById('resetBtn'),
-        bandBass: document.getElementById('bandBass'),
-        bandLowMid: document.getElementById('bandLowMid'),
-        bandMid: document.getElementById('bandMid'),
-        bandHighMid: document.getElementById('bandHighMid'),
-        bandTreble: document.getElementById('bandTreble'),
+        outputTitle: document.getElementById('outputTitle'),
+        outputDesc: document.getElementById('outputDesc'),
+        preampLabel: document.getElementById('preampLabel'),
+        preampHint: document.getElementById('preampHint'),
+        preamp: document.getElementById('preamp'),
+        preampValue: document.getElementById('preampValue'),
+        boostLabel: document.getElementById('boostLabel'),
+        boostHint: document.getElementById('boostHint'),
+        boost: document.getElementById('boost'),
+        boostValue: document.getElementById('boostValue'),
+        monoLabel: document.getElementById('monoLabel'),
+        monoHint: document.getElementById('monoHint'),
+        monoAudio: document.getElementById('monoAudio'),
+        normalizationLabel: document.getElementById('normalizationLabel'),
+        normalizationHint: document.getElementById('normalizationHint'),
+        audioNormalization: document.getElementById('audioNormalization'),
         footerNote: document.getElementById('footerNote'),
         presets: document.getElementById('presets')
       };
 
-      const sliders = [0, 1, 2, 3, 4].map((index) => document.getElementById('band' + index));
-      const bandValues = [0, 1, 2, 3, 4].map((index) => document.getElementById('bandValue' + index));
+      const sliders = [];
+      const bandValues = [];
+      const bandNames = [];
+      for (let i = 0; i < BAND_COUNT; i++) {
+        sliders.push(document.getElementById('band' + i));
+        bandValues.push(document.getElementById('bandValue' + i));
+        bandNames.push(document.getElementById('bandName' + i));
+      }
 
       let language = 'en';
-      let state = { enabled: false, preset: 'flat', bands: [0, 0, 0, 0, 0] };
+      let theme = 'graphite';
+      let state = {
+        enabled: false,
+        preset: 'flat',
+        bands: new Array(BAND_COUNT).fill(0),
+        preamp: 0,
+        boost: 1,
+        mono: false,
+        normalization: false
+      };
       let postTimer = null;
 
       function t() {
@@ -426,9 +612,9 @@
       }
 
       function normalizeBands(input) {
-        const out = [0, 0, 0, 0, 0];
+        const out = new Array(BAND_COUNT).fill(0);
         if (Array.isArray(input)) {
-          for (let i = 0; i < out.length; i++) {
+          for (let i = 0; i < BAND_COUNT; i++) {
             const value = Number(input[i]);
             out[i] = Number.isFinite(value) ? Math.max(-12, Math.min(12, value)) : 0;
           }
@@ -441,11 +627,22 @@
         state.preset = typeof input.preset === 'string' && input.preset ? input.preset : 'flat';
         if (!PRESETS[state.preset] && state.preset !== 'custom') state.preset = 'flat';
         state.bands = normalizeBands(input.bands);
+        const preamp = Number(input.preamp);
+        state.preamp = Number.isFinite(preamp) ? Math.max(-12, Math.min(12, preamp)) : 0;
+        const boost = Number(input.boost);
+        state.boost = Number.isFinite(boost) ? Math.max(1, Math.min(2, boost)) : 1;
+        state.mono = !!input.mono;
+        state.normalization = !!input.normalization;
       }
 
       function formatDb(value) {
         const rounded = Math.round(Number(value) || 0);
         return (rounded > 0 ? '+' : '') + rounded + ' dB';
+      }
+
+      function formatBoost(value) {
+        const percent = Math.round((Number(value) || 1) * 100);
+        return percent + '%';
       }
 
       function post(payload) {
@@ -461,7 +658,11 @@
           action: 'equalizer',
           equalizerEnabled: state.enabled,
           equalizerPreset: state.preset,
-          equalizerBands: state.bands.slice()
+          equalizerBands: state.bands.slice(),
+          equalizerPreamp: state.preamp,
+          volumeBoost: state.boost,
+          monoAudio: state.mono,
+          audioNormalization: state.normalization
         });
       }
 
@@ -469,6 +670,13 @@
         clearTimeout(postTimer);
         postTimer = setTimeout(postState, 70);
       }
+
+      function applyTheme(value) {
+        theme = value === 'obsidian' || value === 'slate' || value === 'ivory' ? value : 'graphite';
+        document.documentElement.dataset.theme = theme;
+      }
+
+      window.applyTheme = applyTheme;
 
       function applyTranslations() {
         const tr = t();
@@ -492,15 +700,23 @@
         els.bandsTitle.textContent = tr.bandsTitle;
         els.bandsDesc.textContent = tr.bandsDesc;
         els.resetBtn.textContent = tr.reset;
-        els.bandBass.textContent = tr.bandBass;
-        els.bandLowMid.textContent = tr.bandLowMid;
-        els.bandMid.textContent = tr.bandMid;
-        els.bandHighMid.textContent = tr.bandHighMid;
-        els.bandTreble.textContent = tr.bandTreble;
+        els.outputTitle.textContent = tr.outputTitle;
+        els.outputDesc.textContent = tr.outputDesc;
+        els.preampLabel.textContent = tr.preampLabel;
+        els.preampHint.textContent = tr.preampHint;
+        els.boostLabel.textContent = tr.boostLabel;
+        els.boostHint.textContent = tr.boostHint;
+        els.monoLabel.textContent = tr.monoLabel;
+        els.monoHint.textContent = tr.monoHint;
+        els.normalizationLabel.textContent = tr.normalizationLabel;
+        els.normalizationHint.textContent = tr.normalizationHint;
         els.footerNote.textContent = tr.footerNote;
-        sliders.forEach((slider, index) => {
-          slider.setAttribute('aria-label', [tr.bandBass, tr.bandLowMid, tr.bandMid, tr.bandHighMid, tr.bandTreble][index]);
+        bandNames.forEach((el, index) => {
+          el.textContent = tr.bands[index] || '';
+          sliders[index].setAttribute('aria-label', tr.bands[index] || '');
         });
+        els.preamp.setAttribute('aria-label', tr.preampLabel);
+        els.boost.setAttribute('aria-label', tr.boostLabel);
       }
 
       function render() {
@@ -510,6 +726,12 @@
           slider.value = String(value);
           bandValues[index].textContent = formatDb(value);
         });
+        els.preamp.value = String(state.preamp);
+        els.preampValue.textContent = formatDb(state.preamp);
+        els.boost.value = String(Math.round(state.boost * 100));
+        els.boostValue.textContent = formatBoost(state.boost);
+        els.monoAudio.checked = state.mono;
+        els.audioNormalization.checked = state.normalization;
         els.presets.querySelectorAll('.chip').forEach((chip) => {
           chip.classList.toggle('active', chip.getAttribute('data-preset') === state.preset);
         });
@@ -518,9 +740,8 @@
 
       window.applyEqualizerPage = function (incoming) {
         if (!incoming) return;
-        if (incoming.language) {
-          language = incoming.language === 'tr' ? 'tr' : 'en';
-        }
+        if (incoming.language) language = incoming.language === 'tr' ? 'tr' : 'en';
+        if (incoming.theme) applyTheme(incoming.theme);
         normalizeState(incoming);
         render();
       };
@@ -556,9 +777,34 @@
         });
       });
 
+      els.preamp.addEventListener('input', function () {
+        state.preamp = Number(els.preamp.value) || 0;
+        render();
+        scheduleState();
+      });
+
+      els.boost.addEventListener('input', function () {
+        state.boost = Math.max(1, Math.min(2, (Number(els.boost.value) || 100) / 100));
+        render();
+        scheduleState();
+      });
+
+      els.monoAudio.addEventListener('change', function () {
+        state.mono = els.monoAudio.checked;
+        render();
+        postState();
+      });
+
+      els.audioNormalization.addEventListener('change', function () {
+        state.normalization = els.audioNormalization.checked;
+        render();
+        postState();
+      });
+
       els.resetBtn.addEventListener('click', function () {
         state.preset = 'flat';
         state.bands = PRESETS.flat.slice();
+        state.preamp = 0;
         render();
         postState();
       });

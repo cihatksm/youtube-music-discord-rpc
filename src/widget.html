@@ -5,6 +5,51 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>YouTube Music Widget</title>
 <style>
+  :root {
+    --bg: #0c0c0c;
+    --bg-elev: #0c0c0c;
+    --bg-hover: #1f1f1f;
+    --border: #262626;
+    --text: #e8e8e8;
+    --text-strong: #f2f2f2;
+    --muted: #9a9a9a;
+    --muted2: #b3b3b3;
+    --accent: #cfcfcf;
+  }
+  :root[data-theme="obsidian"] {
+    --bg: #000000;
+    --bg-elev: #000000;
+    --bg-hover: #171717;
+    --border: #1e1e1e;
+    --text: #e9e9e9;
+    --text-strong: #ffffff;
+    --muted: #8a8a8a;
+    --muted2: #a0a0a0;
+    --accent: #e0e0e0;
+  }
+  :root[data-theme="slate"] {
+    --bg: #16191c;
+    --bg-elev: #16191c;
+    --bg-hover: #242a30;
+    --border: #303a43;
+    --text: #e4e9ee;
+    --text-strong: #ffffff;
+    --muted: #8d99a4;
+    --muted2: #a8b3bd;
+    --accent: #dfe7ed;
+  }
+  :root[data-theme="ivory"] {
+    color-scheme: light;
+    --bg: #ffffff;
+    --bg-elev: #ffffff;
+    --bg-hover: #e2e2dd;
+    --border: #d7d7d1;
+    --text: #1d1d1c;
+    --text-strong: #000000;
+    --muted: #6b6b66;
+    --muted2: #454541;
+    --accent: #1a1a19;
+  }
   * { box-sizing: border-box; }
   html, body {
     margin: 0;
@@ -12,8 +57,8 @@
     width: 100%;
     height: 100%;
     overflow: hidden;
-    background: #0c0c0c;
-    color: #e8e8e8;
+    background: var(--bg);
+    color: var(--text);
     font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
     user-select: none;
     -webkit-user-select: none;
@@ -27,16 +72,21 @@
     width: 100%;
     height: 100%;
     padding: 10px 10px 10px 10px;
-    background: #0c0c0c;
-    border: 1px solid #262626;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
   }
+  body.compact .widget { padding: 7px 8px; gap: 8px; }
+  body.compact .art { width: 34px; height: 34px; }
+  body.compact .artist { display: none !important; }
+  body.compact .title { font-size: 12px; }
+  body.compact .side-actions { padding-left: 3px; }
   .art {
     width: 44px;
     height: 44px;
     border-radius: 5px;
     object-fit: cover;
     flex: 0 0 auto;
-    background: #1a1a1a;
+    background: var(--bg-hover);
     display: block;
   }
   .meta {
@@ -67,7 +117,7 @@
     width: 2px;
     height: 4px;
     border-radius: 1px;
-    background: #cfcfcf;
+    background: var(--accent);
     animation: eq-bounce 0.9s ease-in-out infinite;
   }
   .eq i:nth-child(2) { animation-delay: -0.3s; }
@@ -79,15 +129,15 @@
   .title {
     font-size: 13px;
     font-weight: 600;
-    color: #9a9a9a;
+    color: var(--muted);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .widget.has-song .title { color: #f2f2f2; }
+  .widget.has-song .title { color: var(--text-strong); }
   .artist {
     font-size: 11.5px;
-    color: #9a9a9a;
+    color: var(--muted);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -106,14 +156,14 @@
     flex: 0 0 auto;
     margin-left: 2px;
     padding-left: 5px;
-    border-left: 1px solid #222222;
+    border-left: 1px solid var(--border);
   }
   button {
     appearance: none;
     border: none;
     outline: none;
     background: transparent;
-    color: #b3b3b3;
+    color: var(--muted2);
     width: 28px;
     height: 28px;
     border-radius: 5px;
@@ -124,8 +174,8 @@
     cursor: pointer;
     transition: background 0.15s ease, color 0.15s ease;
   }
-  button:hover { background: #1f1f1f; color: #ffffff; }
-  button:active { background: #2a2a2a; }
+  button:hover { background: var(--bg-hover); color: var(--text-strong); }
+  button:active { background: var(--bg-hover); }
   button svg { width: 14px; height: 14px; display: block; }
   .side-actions button { width: 26px; height: 26px; }
   .side-actions button svg { width: 13px; height: 13px; }
@@ -139,7 +189,7 @@
     right: 0;
     bottom: 0;
     height: 2px;
-    background: #161616;
+    background: var(--border);
     display: none;
     pointer-events: none;
   }
@@ -147,7 +197,7 @@
   .progress-fill {
     width: 0%;
     height: 100%;
-    background: #cfcfcf;
+    background: var(--accent);
   }
 </style>
 </head>
@@ -235,7 +285,20 @@
         imageUrl: '',
         isPaused: false,
         progressPct: 0,
-        animateProgress: false
+        animateProgress: false,
+        locked: false
+      };
+
+      window.applyTheme = function (value) {
+        document.documentElement.dataset.theme =
+          value === 'obsidian' || value === 'slate' || value === 'ivory' ? value : 'graphite';
+      };
+
+      window.applyWidgetConfig = function (cfg) {
+        if (!cfg) return;
+        if (cfg.theme) window.applyTheme(cfg.theme);
+        document.body.classList.toggle('compact', !!cfg.compact);
+        state.locked = !!cfg.locked;
       };
 
       function setLabel(el, text) {
@@ -303,7 +366,7 @@
           post('open_main');
           return;
         }
-        post('drag');
+        if (!state.locked) post('drag');
       });
 
       els.prev.addEventListener('click', function () {

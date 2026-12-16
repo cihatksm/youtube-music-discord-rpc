@@ -132,8 +132,67 @@ fn default_equalizer_preset() -> String {
     "flat".to_string()
 }
 
-fn default_equalizer_bands() -> [f64; 5] {
-    [0.0; 5]
+fn default_equalizer_bands() -> [f64; 10] {
+    [0.0; 10]
+}
+
+fn default_theme() -> String {
+    "graphite".to_string()
+}
+
+fn default_widget_opacity() -> f64 {
+    1.0
+}
+
+fn default_volume_boost() -> f64 {
+    1.0
+}
+
+fn deserialize_equalizer_bands<'de, D>(deserializer: D) -> Result<[f64; 10], D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let raw = Vec::<f64>::deserialize(deserializer)?;
+    let clamp = |value: f64| {
+        if value.is_finite() {
+            value.clamp(-12.0, 12.0)
+        } else {
+            0.0
+        }
+    };
+    let mut bands = [0.0; 10];
+    if raw.len() == 5 {
+        let old: Vec<f64> = raw.into_iter().map(clamp).collect();
+        bands = [
+            old[0],
+            old[0],
+            (old[0] + old[1]) / 2.0,
+            old[1],
+            (old[1] + old[2]) / 2.0,
+            old[2],
+            (old[2] + old[3]) / 2.0,
+            old[3],
+            (old[3] + old[4]) / 2.0,
+            old[4],
+        ];
+    } else {
+        for (index, band) in bands.iter_mut().enumerate() {
+            *band = clamp(raw.get(index).copied().unwrap_or(0.0));
+        }
+    }
+    Ok(bands)
+}
+
+fn deserialize_equalizer_preamp<'de, D>(deserializer: D) -> Result<f64, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let value = f64::deserialize(deserializer)?;
+    Ok(if value.is_finite() {
+        value.clamp(-12.0, 12.0)
+    } else {
+        0.0
+    })
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -161,8 +220,44 @@ pub struct Config {
     pub equalizer_enabled: bool,
     #[serde(rename = "equalizerPreset", default = "default_equalizer_preset")]
     pub equalizer_preset: String,
-    #[serde(rename = "equalizerBands", default = "default_equalizer_bands")]
-    pub equalizer_bands: [f64; 5],
+    #[serde(
+        rename = "equalizerBands",
+        default = "default_equalizer_bands",
+        deserialize_with = "deserialize_equalizer_bands"
+    )]
+    pub equalizer_bands: [f64; 10],
+    #[serde(
+        rename = "equalizerPreamp",
+        default,
+        deserialize_with = "deserialize_equalizer_preamp"
+    )]
+    pub equalizer_preamp: f64,
+    #[serde(rename = "theme", default = "default_theme")]
+    pub theme: String,
+    #[serde(rename = "launchAtStartup", default)]
+    pub launch_at_startup: bool,
+    #[serde(rename = "notificationsEnabled", default = "default_true")]
+    pub notifications_enabled: bool,
+    #[serde(rename = "globalHotkeysEnabled", default)]
+    pub global_hotkeys_enabled: bool,
+    #[serde(rename = "volumeBoost", default = "default_volume_boost")]
+    pub volume_boost: f64,
+    #[serde(rename = "monoAudio", default)]
+    pub mono_audio: bool,
+    #[serde(rename = "audioNormalization", default)]
+    pub audio_normalization: bool,
+    #[serde(rename = "discordHidePaused", default)]
+    pub discord_hide_paused: bool,
+    #[serde(rename = "discordShowProgress", default = "default_true")]
+    pub discord_show_progress: bool,
+    #[serde(rename = "discordMusicButtonPaused", default)]
+    pub discord_music_button_paused: bool,
+    #[serde(rename = "widgetCompact", default)]
+    pub widget_compact: bool,
+    #[serde(rename = "widgetOpacity", default = "default_widget_opacity")]
+    pub widget_opacity: f64,
+    #[serde(rename = "widgetLocked", default)]
+    pub widget_locked: bool,
 }
 
 impl Default for Config {
@@ -180,6 +275,20 @@ impl Default for Config {
             equalizer_enabled: false,
             equalizer_preset: default_equalizer_preset(),
             equalizer_bands: default_equalizer_bands(),
+            equalizer_preamp: 0.0,
+            theme: default_theme(),
+            launch_at_startup: false,
+            notifications_enabled: true,
+            global_hotkeys_enabled: false,
+            volume_boost: 1.0,
+            mono_audio: false,
+            audio_normalization: false,
+            discord_hide_paused: false,
+            discord_show_progress: true,
+            discord_music_button_paused: false,
+            widget_compact: false,
+            widget_opacity: 1.0,
+            widget_locked: false,
         }
     }
 }
@@ -202,7 +311,59 @@ mod tests {
         assert!(cfg.widget_position.is_none());
         assert!(!cfg.equalizer_enabled);
         assert_eq!(cfg.equalizer_preset, "flat");
-        assert_eq!(cfg.equalizer_bands, [0.0; 5]);
+        assert_eq!(cfg.equalizer_bands, [0.0; 10]);
+        assert_eq!(cfg.equalizer_preamp, 0.0);
+        assert_eq!(cfg.theme, "graphite");
+        assert!(!cfg.launch_at_startup);
+        assert!(cfg.notifications_enabled);
+        assert!(!cfg.global_hotkeys_enabled);
+        assert_eq!(cfg.volume_boost, 1.0);
+        assert!(!cfg.mono_audio);
+        assert!(!cfg.audio_normalization);
+        assert!(!cfg.discord_hide_paused);
+        assert!(cfg.discord_show_progress);
+        assert!(!cfg.discord_music_button_paused);
+        assert!(!cfg.widget_compact);
+        assert_eq!(cfg.widget_opacity, 1.0);
+        assert!(!cfg.widget_locked);
+    }
+
+    #[test]
+    fn config_migrates_five_band_equalizer_to_ten_bands() {
+        let cfg: Config = serde_json::from_str(
+            r#"{ "equalizerBands": [2, 1, 0, -1, -2], "equalizerPreamp": 3 }"#,
+        )
+        .unwrap();
+        assert_eq!(
+            cfg.equalizer_bands,
+            [2.0, 2.0, 1.5, 1.0, 0.5, 0.0, -0.5, -1.0, -1.5, -2.0]
+        );
+        assert_eq!(cfg.equalizer_preamp, 3.0);
+    }
+
+    #[test]
+    fn config_backup_roundtrip_preserves_fields() {
+        let cfg = Config {
+            language: "tr".to_string(),
+            theme: "ivory".to_string(),
+            volume_boost: 1.75,
+            mono_audio: true,
+            audio_normalization: true,
+            equalizer_enabled: true,
+            equalizer_preamp: -3.0,
+            equalizer_bands: [-1.0, 0.0, 1.0, 2.0, 3.0, 4.0, 3.0, 2.0, 1.0, 0.0],
+            ..Config::default()
+        };
+        let json = serde_json::to_string(&cfg).unwrap();
+        let restored: Config = serde_json::from_str(&json).unwrap();
+        assert_eq!(restored.language, "tr");
+        assert_eq!(restored.theme, "ivory");
+        assert_eq!(restored.volume_boost, 1.75);
+        assert!(restored.mono_audio);
+        assert!(restored.audio_normalization);
+        assert!(restored.equalizer_enabled);
+        assert_eq!(restored.equalizer_preamp, -3.0);
+        assert_eq!(restored.equalizer_bands[9], 0.0);
     }
 
     #[test]
@@ -216,7 +377,21 @@ mod tests {
             widget_position: Some(WidgetPosition { x: 10.0, y: 20.0 }),
             equalizer_enabled: true,
             equalizer_preset: "bass".to_string(),
-            equalizer_bands: [6.0, 3.0, 0.0, -1.0, -2.0],
+            equalizer_bands: [6.0, 5.0, 4.0, 3.0, 2.0, 0.0, -1.0, -1.0, -2.0, -2.0],
+            equalizer_preamp: 2.0,
+            theme: "obsidian".to_string(),
+            launch_at_startup: true,
+            notifications_enabled: false,
+            global_hotkeys_enabled: true,
+            volume_boost: 1.5,
+            mono_audio: true,
+            audio_normalization: true,
+            discord_hide_paused: true,
+            discord_show_progress: false,
+            discord_music_button_paused: true,
+            widget_compact: true,
+            widget_opacity: 0.75,
+            widget_locked: true,
             ..Config::default()
         };
         let value = serde_json::to_value(&cfg).unwrap();
@@ -229,6 +404,20 @@ mod tests {
         assert_eq!(value["equalizerEnabled"], true);
         assert_eq!(value["equalizerPreset"], "bass");
         assert_eq!(value["equalizerBands"][0], 6.0);
-        assert_eq!(value["equalizerBands"][4], -2.0);
+        assert_eq!(value["equalizerBands"][9], -2.0);
+        assert_eq!(value["equalizerPreamp"], 2.0);
+        assert_eq!(value["theme"], "obsidian");
+        assert_eq!(value["launchAtStartup"], true);
+        assert_eq!(value["notificationsEnabled"], false);
+        assert_eq!(value["globalHotkeysEnabled"], true);
+        assert_eq!(value["volumeBoost"], 1.5);
+        assert_eq!(value["monoAudio"], true);
+        assert_eq!(value["audioNormalization"], true);
+        assert_eq!(value["discordHidePaused"], true);
+        assert_eq!(value["discordShowProgress"], false);
+        assert_eq!(value["discordMusicButtonPaused"], true);
+        assert_eq!(value["widgetCompact"], true);
+        assert_eq!(value["widgetOpacity"], 0.75);
+        assert_eq!(value["widgetLocked"], true);
     }
 }
