@@ -2,7 +2,7 @@ Unicode true
 !include "MUI2.nsh"
 
 !define APP_NAME "YouTube Music Discord RPC"
-!define APP_VERSION "1.0.5"
+!define APP_VERSION "1.0.6"
 !define APP_PUBLISHER "cihatksm"
 !define APP_URL "https://cihatksm.com"
 !define APP_EXE "ytmusic-discord-rpc.exe"
@@ -23,7 +23,7 @@ SetCompressor /SOLID lzma
 ManifestDPIAware true
 ManifestSupportedOS all
 
-VIProductVersion "1.0.5.0"
+VIProductVersion "1.0.6.0"
 VIAddVersionKey "ProductName" "${APP_NAME}"
 VIAddVersionKey "ProductVersion" "${APP_VERSION}"
 VIAddVersionKey "FileVersion" "${APP_VERSION}"
@@ -82,7 +82,7 @@ Section "Application Files" SEC_MAIN
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
 
   WriteRegStr HKCU "Software\Classes\AppUserModelId\com.cihatksm.youtube-music-discord-rpc" "DisplayName" "${APP_NAME}"
-  WriteRegStr HKCU "Software\Classes\AppUserModelId\com.cihatksm.youtube-music-discord-rpc" "IconUri" "$INSTDIR\assets\icon-256.ico"
+  WriteRegStr HKCU "Software\Classes\AppUserModelId\com.cihatksm.youtube-music-discord-rpc" "IconUri" "$INSTDIR\assets\icon.png"
   WriteRegDWORD HKCU "Software\Classes\AppUserModelId\com.cihatksm.youtube-music-discord-rpc" "ShowInSettings" 0
 
   IfSilent 0 update_done

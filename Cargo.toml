@@ -1,6 +1,6 @@
 [package]
 name = "ytmusic-discord-rpc"
-version = "1.0.5"
+version = "1.0.6"
 edition = "2024"
 description = "Displays your currently playing YouTube Music tracks as Discord Rich Presence"
 license = "MIT"

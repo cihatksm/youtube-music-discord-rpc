@@ -11,7 +11,7 @@ mod updates;
 #[cfg(windows)]
 mod thumbbar;
 
-use config::{APP_ID, SharedConfig, load_config, resolve_bounds, save_config};
+use config::{SharedConfig, load_config, resolve_bounds, save_config};
 use discord::{
     DISCORD_CLIENT_ID_DEV, DISCORD_CLIENT_ID_PROD, DiscordCommand, spawn_discord_worker,
 };
@@ -1617,9 +1617,6 @@ fn update_button_setting(state: &mut AppState, which: &str) {
 
 fn main() {
     let is_dev = is_dev_mode();
-
-    #[cfg(windows)]
-    thumbbar::init_app_id(APP_ID);
 
     let config = load_config();
     let client_id = if is_dev {
