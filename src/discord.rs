@@ -229,12 +229,48 @@ fn small_badge(data: &MusicData) -> Option<(&'static str, String)> {
     Some((image, parts.join(" • ")))
 }
 
+#[derive(Debug, Clone, Copy)]
+struct PresenceOptions {
+    hide_paused: bool,
+    show_progress: bool,
+    music_button_paused: bool,
+}
+
+impl Default for PresenceOptions {
+    fn default() -> Self {
+        Self {
+            hide_paused: false,
+            show_progress: true,
+            music_button_paused: false,
+        }
+    }
+}
+
+#[cfg(test)]
 fn build_activity(
     data: &MusicData,
     show_music_button: bool,
     show_ad_button: bool,
     paused: bool,
     anchors: Option<(i64, i64)>,
+) -> Value {
+    build_activity_with_options(
+        data,
+        show_music_button,
+        show_ad_button,
+        paused,
+        anchors,
+        PresenceOptions::default(),
+    )
+}
+
+fn build_activity_with_options(
+    data: &MusicData,
+    show_music_button: bool,
+    show_ad_button: bool,
+    paused: bool,
+    anchors: Option<(i64, i64)>,
+    options: PresenceOptions,
 ) -> Value {
     let mut activity = serde_json::Map::new();
     activity.insert("name".to_string(), json!(data.name));
@@ -255,7 +291,7 @@ fn build_activity(
         activity.insert("assets".to_string(), Value::Object(assets));
     }
 
-    if !paused {
+    if !paused && options.show_progress {
         if let Some((start, end)) = anchors {
             activity.insert(
                 "timestamps".to_string(),
@@ -265,7 +301,7 @@ fn build_activity(
     }
 
     let mut buttons = Vec::new();
-    if show_music_button && !paused {
+    if show_music_button && (!paused || options.music_button_paused) {
         let url = if data.song_url.is_empty() {
             MUSIC_URL
         } else {
@@ -290,6 +326,7 @@ struct PresenceState {
     pause_checker: i32,
     paused: bool,
     last_sample_ms: Option<i64>,
+    options: PresenceOptions,
 }
 
 impl PresenceState {
@@ -301,7 +338,12 @@ impl PresenceState {
             pause_checker: 0,
             paused: false,
             last_sample_ms: None,
+            options: PresenceOptions::default(),
         }
+    }
+
+    fn set_options(&mut self, options: PresenceOptions) {
+        self.options = options;
     }
 
     fn compute_anchors(data: &MusicData, now: i64) -> (i64, i64) {
@@ -383,8 +425,32 @@ impl PresenceState {
 
         if is_initial {
             log_dev(is_dev, "Initial music payload, setting activity");
+            if data.is_playing == Some(false) {
+                self.paused = true;
+                self.anchor_start = None;
+                self.anchor_end = None;
+                self.old = Some(data.clone());
+                if self.options.hide_paused {
+                    return Some(Value::Null);
+                }
+                return Some(build_activity_with_options(
+                    &data,
+                    show_music_button,
+                    show_ad_button,
+                    true,
+                    None,
+                    self.options,
+                ));
+            }
             let anchors = self.anchor_start.zip(self.anchor_end);
-            let activity = build_activity(&data, show_music_button, show_ad_button, false, anchors);
+            let activity = build_activity_with_options(
+                &data,
+                show_music_button,
+                show_ad_button,
+                false,
+                anchors,
+                self.options,
+            );
             self.old = Some(data);
             return Some(activity);
         }
@@ -415,12 +481,16 @@ impl PresenceState {
                         self.anchor_end = None;
                         self.last_sample_ms = None;
                         self.old = Some(data.clone());
-                        return Some(build_activity(
+                        if self.options.hide_paused {
+                            return Some(Value::Null);
+                        }
+                        return Some(build_activity_with_options(
                             &data,
                             show_music_button,
                             show_ad_button,
                             true,
                             None,
+                            self.options,
                         ));
                     }
                     let visual_changed = self
@@ -435,13 +505,14 @@ impl PresenceState {
                         .unwrap_or(true);
                     self.last_sample_ms = None;
                     self.old = Some(data.clone());
-                    if visual_changed {
-                        return Some(build_activity(
+                    if visual_changed && !self.options.hide_paused {
+                        return Some(build_activity_with_options(
                             &data,
                             show_music_button,
                             show_ad_button,
                             true,
                             None,
+                            self.options,
                         ));
                     }
                 }
@@ -480,7 +551,14 @@ impl PresenceState {
             self.paused = false;
             self.last_sample_ms = Some(current_time);
             let anchors = self.anchor_start.zip(self.anchor_end);
-            let activity = build_activity(&data, show_music_button, show_ad_button, false, anchors);
+            let activity = build_activity_with_options(
+                &data,
+                show_music_button,
+                show_ad_button,
+                false,
+                anchors,
+                self.options,
+            );
             self.old = Some(data);
             return Some(activity);
         }
@@ -490,7 +568,14 @@ impl PresenceState {
         self.last_sample_ms = Some(current_time);
         log_dev(is_dev, "Music Changed");
         let anchors = self.anchor_start.zip(self.anchor_end);
-        let activity = build_activity(&data, show_music_button, show_ad_button, false, anchors);
+        let activity = build_activity_with_options(
+            &data,
+            show_music_button,
+            show_ad_button,
+            false,
+            anchors,
+            self.options,
+        );
         self.old = Some(data);
         Some(activity)
     }
@@ -501,20 +586,26 @@ impl PresenceState {
             return None;
         }
         if self.paused {
-            Some(build_activity(
-                data,
-                show_music_button,
-                show_ad_button,
-                true,
-                None,
-            ))
+            if self.options.hide_paused {
+                Some(Value::Null)
+            } else {
+                Some(build_activity_with_options(
+                    data,
+                    show_music_button,
+                    show_ad_button,
+                    true,
+                    None,
+                    self.options,
+                ))
+            }
         } else {
-            Some(build_activity(
+            Some(build_activity_with_options(
                 data,
                 show_music_button,
                 show_ad_button,
                 false,
                 self.anchor_start.zip(self.anchor_end),
+                self.options,
             ))
         }
     }
@@ -624,19 +715,37 @@ fn discord_worker_loop(
                 break;
             }
             Ok(DiscordCommand::SetMusic(data)) => {
-                let (show_music, show_ad) = {
+                let (show_music, show_ad, options) = {
                     let cfg = config.lock().unwrap_or_else(|e| e.into_inner());
-                    (cfg.show_music_button, cfg.show_ad_button)
+                    (
+                        cfg.show_music_button,
+                        cfg.show_ad_button,
+                        PresenceOptions {
+                            hide_paused: cfg.discord_hide_paused,
+                            show_progress: cfg.discord_show_progress,
+                            music_button_paused: cfg.discord_music_button_paused,
+                        },
+                    )
                 };
+                presence.set_options(options);
                 if let Some(activity) = presence.handle_music(data, show_music, show_ad, is_dev) {
                     desired = Some(activity.to_string());
                 }
             }
             Ok(DiscordCommand::Refresh) => {
-                let (show_music, show_ad) = {
+                let (show_music, show_ad, options) = {
                     let cfg = config.lock().unwrap_or_else(|e| e.into_inner());
-                    (cfg.show_music_button, cfg.show_ad_button)
+                    (
+                        cfg.show_music_button,
+                        cfg.show_ad_button,
+                        PresenceOptions {
+                            hide_paused: cfg.discord_hide_paused,
+                            show_progress: cfg.discord_show_progress,
+                            music_button_paused: cfg.discord_music_button_paused,
+                        },
+                    )
                 };
+                presence.set_options(options);
                 if let Some(activity) = presence.rebuild_current(show_music, show_ad) {
                     desired = Some(activity.to_string());
                 }
@@ -798,6 +907,44 @@ mod tests {
                 .handle_music(paused_shuffle, true, true, false)
                 .is_none()
         );
+    }
+
+    #[test]
+    fn supports_rich_presence_options() {
+        let mut state = PresenceState::new();
+        state.set_options(PresenceOptions {
+            hide_paused: true,
+            show_progress: false,
+            music_button_paused: true,
+        });
+        let mut data = sample_data("Song", "Artist", 10.0, 200.0);
+        data.is_playing = Some(true);
+        let playing = state
+            .handle_music(data.clone(), true, true, false)
+            .expect("playing activity");
+        assert!(playing.get("timestamps").is_none());
+        assert_eq!(playing["buttons"].as_array().unwrap().len(), 2);
+
+        let mut paused = data;
+        paused.is_playing = Some(false);
+        let cleared = state
+            .handle_music(paused, true, true, false)
+            .expect("cleared activity");
+        assert!(cleared.is_null());
+
+        let mut paused_state = PresenceState::new();
+        paused_state.set_options(PresenceOptions {
+            hide_paused: false,
+            show_progress: true,
+            music_button_paused: true,
+        });
+        let mut paused_data = sample_data("Song", "Artist", 10.0, 200.0);
+        paused_data.is_playing = Some(false);
+        let paused_activity = paused_state
+            .handle_music(paused_data, true, true, false)
+            .expect("paused activity");
+        assert!(paused_activity.get("timestamps").is_none());
+        assert_eq!(paused_activity["buttons"][0]["label"], "🎵 Youtube Music");
     }
 
     #[test]

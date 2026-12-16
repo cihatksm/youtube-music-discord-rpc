@@ -5,31 +5,89 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Settings</title>
 <style>
-  :root { color-scheme: dark; }
+  :root {
+    color-scheme: dark;
+    --bg: #090909;
+    --bg-elev: #111111;
+    --bg-elev2: #141414;
+    --bg-hover: #1f1f1f;
+    --border: #222222;
+    --border-soft: #1e1e1e;
+    --border-strong: #2f2f2f;
+    --text: #e8e8e8;
+    --text-strong: #f2f2f2;
+    --muted: #808080;
+    --muted2: #a3a3a3;
+    --accent: #ededed;
+    --accent-text: #111111;
+  }
+  :root[data-theme="obsidian"] {
+    --bg: #000000;
+    --bg-elev: #0a0a0a;
+    --bg-elev2: #0e0e0e;
+    --bg-hover: #171717;
+    --border: #1a1a1a;
+    --border-soft: #141414;
+    --border-strong: #272727;
+    --text: #e9e9e9;
+    --text-strong: #ffffff;
+    --muted: #777777;
+    --muted2: #9a9a9a;
+    --accent: #e6e6e6;
+    --accent-text: #0a0a0a;
+  }
+  :root[data-theme="slate"] {
+    --bg: #101214;
+    --bg-elev: #16191c;
+    --bg-elev2: #1b1f23;
+    --bg-hover: #242a30;
+    --border: #283038;
+    --border-soft: #1f262c;
+    --border-strong: #38434d;
+    --text: #e4e9ee;
+    --text-strong: #ffffff;
+    --muted: #84909b;
+    --muted2: #a8b3bd;
+    --accent: #dfe7ed;
+    --accent-text: #101214;
+  }
+  :root[data-theme="ivory"] {
+    color-scheme: light;
+    --bg: #f3f3f0;
+    --bg-elev: #ffffff;
+    --bg-elev2: #ecece8;
+    --bg-hover: #e2e2dd;
+    --border: #d7d7d1;
+    --border-soft: #e4e4df;
+    --border-strong: #bdbdb6;
+    --text: #1d1d1c;
+    --text-strong: #000000;
+    --muted: #6b6b66;
+    --muted2: #454541;
+    --accent: #1a1a19;
+    --accent-text: #f5f5f2;
+  }
   * { box-sizing: border-box; }
   html, body {
     margin: 0;
     padding: 0;
     width: 100%;
     height: 100%;
-    background: #090909;
-    color: #e8e8e8;
+    background: var(--bg);
+    color: var(--text);
     font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
     font-size: 14px;
   }
-  body {
-    overflow-y: auto;
-    background: #090909;
-  }
+  body { overflow-y: auto; background: var(--bg); }
   ::-webkit-scrollbar { width: 10px; }
   ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.14);
+    background: rgba(128, 128, 128, 0.3);
     border-radius: 999px;
     border: 2px solid transparent;
     background-clip: padding-box;
   }
-  ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.24); background-clip: padding-box; border: 2px solid transparent; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(128, 128, 128, 0.45); background-clip: padding-box; border: 2px solid transparent; }
   .page {
     max-width: 900px;
     margin: 0 auto;
@@ -47,22 +105,22 @@
     width: 40px;
     height: 40px;
     border-radius: 10px;
-    background: #141414;
-    border: 1px solid #262626;
+    background: var(--bg-elev2);
+    border: 1px solid var(--border);
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #bdbdbd;
+    color: var(--muted2);
     flex: 0 0 auto;
   }
   .icon-badge svg { width: 20px; height: 20px; }
-  h1 { margin: 0; font-size: 21px; font-weight: 600; letter-spacing: 0.1px; }
-  .subtitle { margin: 4px 0 0; color: #858585; font-size: 12.5px; }
+  h1 { margin: 0; font-size: 21px; font-weight: 600; letter-spacing: 0.1px; color: var(--text-strong); }
+  .subtitle { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; }
   .close-btn {
     appearance: none;
-    border: 1px solid #262626;
-    background: #141414;
-    color: #c4c4c4;
+    border: 1px solid var(--border);
+    background: var(--bg-elev2);
+    color: var(--muted2);
     width: 36px;
     height: 36px;
     border-radius: 8px;
@@ -73,12 +131,12 @@
     transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     flex: 0 0 auto;
   }
-  .close-btn:hover { background: #242424; border-color: #3a3a3a; color: #fff; }
+  .close-btn:hover { background: var(--bg-hover); border-color: var(--border-strong); color: var(--text-strong); }
   .close-btn svg { width: 16px; height: 16px; }
   .content { display: flex; flex-direction: column; gap: 14px; }
   .card {
-    background: #111111;
-    border: 1px solid #222222;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
     border-radius: 12px;
     padding: 20px 22px;
   }
@@ -87,9 +145,9 @@
     margin: 0 0 4px;
     font-size: 15px;
     font-weight: 600;
-    color: #ededed;
+    color: var(--text-strong);
   }
-  .card-head p { margin: 0; color: #808080; font-size: 12.5px; line-height: 1.45; }
+  .card-head p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
   .row {
     display: flex;
     align-items: center;
@@ -98,9 +156,9 @@
     padding: 4px 0;
   }
   .row-label { min-width: 0; }
-  .row-title { font-size: 13.5px; font-weight: 550; color: #e6e6e6; }
-  .hint { margin-top: 3px; font-size: 12px; color: #7a7a7a; line-height: 1.4; }
-  .divider { height: 1px; background: #1e1e1e; margin: 14px 0; }
+  .row-title { font-size: 13.5px; font-weight: 550; color: var(--text); }
+  .hint { margin-top: 3px; font-size: 12px; color: var(--muted); line-height: 1.4; }
+  .divider { height: 1px; background: var(--border-soft); margin: 14px 0; }
   .options { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
   .option {
     position: relative;
@@ -109,21 +167,21 @@
     gap: 8px;
     padding: 8px 13px;
     border-radius: 8px;
-    border: 1px solid #2a2a2a;
+    border: 1px solid var(--border-strong);
     background: transparent;
-    color: #a3a3a3;
+    color: var(--muted2);
     font-size: 12.5px;
     cursor: pointer;
     transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     white-space: nowrap;
   }
-  .option:hover { background: #191919; color: #dcdcdc; }
+  .option:hover { background: var(--bg-hover); color: var(--text-strong); }
   .option input { position: absolute; opacity: 0; pointer-events: none; }
   .radio-dot {
     width: 15px;
     height: 15px;
     border-radius: 50%;
-    border: 1.5px solid #5c5c5c;
+    border: 1.5px solid var(--muted);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -135,18 +193,18 @@
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #e0e0e0;
+    background: var(--accent);
     transform: scale(0);
     transition: transform 0.15s ease;
   }
   .option:has(input:checked) {
-    background: #1a1a1a;
-    border-color: #5a5a5a;
-    color: #ffffff;
+    background: var(--bg-hover);
+    border-color: var(--border-strong);
+    color: var(--text-strong);
   }
-  .option:has(input:checked) .radio-dot { border-color: #bdbdbd; }
+  .option:has(input:checked) .radio-dot { border-color: var(--muted2); }
   .option:has(input:checked) .radio-dot::after { transform: scale(1); }
-  .option:has(input:focus-visible) { outline: 2px solid #8a8a8a; outline-offset: 2px; }
+  .option:has(input:focus-visible) { outline: 2px solid var(--muted); outline-offset: 2px; }
   .toggle-row { align-items: center; }
   .switch { position: relative; width: 44px; height: 24px; flex: 0 0 auto; cursor: pointer; }
   .switch input { position: absolute; opacity: 0; pointer-events: none; }
@@ -154,8 +212,8 @@
     position: absolute;
     inset: 0;
     border-radius: 999px;
-    background: #242424;
-    border: 1px solid #333333;
+    background: var(--bg-hover);
+    border: 1px solid var(--border-strong);
     transition: background 0.18s ease, border-color 0.18s ease;
   }
   .slider::after {
@@ -166,18 +224,18 @@
     top: 2px;
     left: 2px;
     border-radius: 50%;
-    background: #a3a3a3;
+    background: var(--muted2);
     transition: transform 0.18s ease, background 0.18s ease;
   }
   .switch input:checked + .slider {
-    background: #d9d9d9;
-    border-color: #e5e5e5;
+    background: var(--accent);
+    border-color: var(--accent);
   }
   .switch input:checked + .slider::after {
     transform: translateX(20px);
-    background: #111111;
+    background: var(--accent-text);
   }
-  .switch input:focus-visible + .slider { outline: 2px solid #8a8a8a; outline-offset: 2px; }
+  .switch input:focus-visible + .slider { outline: 2px solid var(--muted); outline-offset: 2px; }
   .select-wrap { position: relative; flex: 0 0 auto; }
   select {
     appearance: none;
@@ -185,18 +243,18 @@
     min-width: 170px;
     padding: 9px 38px 9px 13px;
     border-radius: 8px;
-    border: 1px solid #2b2b2b;
-    background: #141414;
-    color: #ededed;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-elev2);
+    color: var(--text);
     font-family: inherit;
     font-size: 13px;
     cursor: pointer;
     outline: none;
     transition: border-color 0.15s ease, background 0.15s ease;
   }
-  select:hover { background: #1a1a1a; }
-  select:focus { border-color: #6a6a6a; }
-  select option { background: #111111; color: #ededed; }
+  select:hover { background: var(--bg-hover); }
+  select:focus { border-color: var(--muted); }
+  select option { background: var(--bg-elev); color: var(--text); }
   .select-wrap::after {
     content: "";
     position: absolute;
@@ -204,14 +262,93 @@
     top: 50%;
     width: 7px;
     height: 7px;
-    border-right: 1.8px solid #888888;
-    border-bottom: 1.8px solid #888888;
+    border-right: 1.8px solid var(--muted);
+    border-bottom: 1.8px solid var(--muted);
     transform: translateY(-65%) rotate(45deg);
     pointer-events: none;
   }
+  .action-btn {
+    appearance: none;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-elev2);
+    color: var(--text);
+    padding: 9px 16px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 550;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+    white-space: nowrap;
+  }
+  .action-btn:hover { background: var(--bg-hover); border-color: var(--border-strong); color: var(--text-strong); }
+  .action-btn:focus-visible { outline: 2px solid var(--muted); outline-offset: 2px; }
+  .action-btn:disabled { opacity: 0.55; cursor: default; }
+  .action-btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
+  }
+  .action-btn.primary:hover { filter: brightness(1.06); background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .status-line {
+    margin: 12px 0 0;
+    padding: 9px 12px;
+    border-radius: 8px;
+    background: var(--bg-elev2);
+    border: 1px solid var(--border);
+    color: var(--muted2);
+    font-size: 12.5px;
+    line-height: 1.4;
+  }
+  .status-line[hidden] { display: none; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+  .chip {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 13px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: transparent;
+    color: var(--muted2);
+    font-family: inherit;
+    font-size: 12.5px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    white-space: nowrap;
+  }
+  .chip:hover { background: var(--bg-hover); color: var(--text-strong); }
+  .chip.active { background: var(--bg-hover); border-color: var(--border-strong); color: var(--text-strong); }
+  .chip:focus-visible { outline: 2px solid var(--muted); outline-offset: 2px; }
+  .range-row { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(140px, 240px) 52px; align-items: center; gap: 16px; }
+  input[type="range"].range-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border-soft);
+    outline: none;
+    cursor: pointer;
+  }
+  input[type="range"].range-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--text-strong);
+    border: 2px solid var(--bg-elev);
+    box-shadow: 0 0 0 1px var(--muted);
+    cursor: pointer;
+  }
+  input[type="range"].range-slider:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--muted2); }
+  .range-value { text-align: right; font-size: 12.5px; color: var(--muted2); font-variant-numeric: tabular-nums; }
   .footer-note {
     margin: 4px 2px 0;
-    color: #757575;
+    color: var(--muted);
     font-size: 12px;
     display: flex;
     align-items: center;
@@ -222,42 +359,8 @@
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: #8a8a8a;
+    background: var(--muted);
   }
-  .action-btn {
-    appearance: none;
-    border: 1px solid #2f2f2f;
-    background: #161616;
-    color: #e2e2e2;
-    padding: 9px 16px;
-    border-radius: 8px;
-    font-family: inherit;
-    font-size: 12.5px;
-    font-weight: 550;
-    cursor: pointer;
-    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
-    white-space: nowrap;
-  }
-  .action-btn:hover { background: #222222; border-color: #454545; color: #ffffff; }
-  .action-btn:focus-visible { outline: 2px solid #8a8a8a; outline-offset: 2px; }
-  .action-btn:disabled { opacity: 0.55; cursor: default; }
-  .action-btn.primary {
-    background: #ededed;
-    border-color: #ededed;
-    color: #111111;
-  }
-  .action-btn.primary:hover { background: #ffffff; border-color: #ffffff; color: #111111; }
-  .update-status {
-    margin: 12px 0 0;
-    padding: 9px 12px;
-    border-radius: 8px;
-    background: #151515;
-    border: 1px solid #252525;
-    color: #a8a8a8;
-    font-size: 12.5px;
-    line-height: 1.4;
-  }
-  .update-status[hidden] { display: none; }
   .update-overlay {
     position: fixed;
     inset: 0;
@@ -272,35 +375,35 @@
   .update-overlay[hidden] { display: none; }
   .update-modal {
     width: min(440px, 100%);
-    background: #101010;
-    border: 1px solid #2a2a2a;
+    background: var(--bg-elev);
+    border: 1px solid var(--border-strong);
     border-radius: 16px;
     padding: 30px 28px 26px;
     text-align: center;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
   }
   .update-icon {
     width: 52px;
     height: 52px;
     margin: 0 auto 16px;
     border-radius: 14px;
-    background: #171717;
-    border: 1px solid #2c2c2c;
+    background: var(--bg-elev2);
+    border: 1px solid var(--border);
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #d8d8d8;
+    color: var(--text);
   }
   .update-icon svg { width: 24px; height: 24px; }
   .update-modal h2 {
     margin: 0 0 8px;
     font-size: 18px;
     font-weight: 600;
-    color: #f2f2f2;
+    color: var(--text-strong);
   }
   .update-modal-desc {
     margin: 0 0 18px;
-    color: #8c8c8c;
+    color: var(--muted);
     font-size: 13px;
     line-height: 1.5;
   }
@@ -318,17 +421,17 @@
     min-width: 118px;
     padding: 10px 14px;
     border-radius: 10px;
-    background: #141414;
-    border: 1px solid #242424;
+    background: var(--bg-elev2);
+    border: 1px solid var(--border);
   }
-  .version-label { font-size: 11px; color: #7a7a7a; }
-  .version-value { font-size: 14px; font-weight: 600; color: #f0f0f0; }
-  .version-arrow { color: #666666; font-size: 18px; line-height: 1; }
+  .version-label { font-size: 11px; color: var(--muted); }
+  .version-value { font-size: 14px; font-weight: 600; color: var(--text-strong); }
+  .version-arrow { color: var(--muted); font-size: 18px; line-height: 1; }
   .update-progress {
     position: relative;
     height: 4px;
     border-radius: 999px;
-    background: #1e1e1e;
+    background: var(--border-soft);
     overflow: hidden;
     margin-bottom: 12px;
   }
@@ -340,7 +443,7 @@
     left: -40%;
     width: 40%;
     border-radius: 999px;
-    background: linear-gradient(90deg, #7a7a7a, #e4e4e4);
+    background: linear-gradient(90deg, var(--muted), var(--accent));
     animation: update-slide 1.2s ease-in-out infinite;
   }
   @keyframes update-slide {
@@ -350,15 +453,15 @@
   .update-stage {
     margin: 0;
     font-size: 12.5px;
-    color: #a8a8a8;
+    color: var(--muted2);
   }
   .update-error {
     margin: 12px 0 0;
     padding: 10px 12px;
     border-radius: 8px;
-    background: #181818;
-    border: 1px solid #303030;
-    color: #dcdcdc;
+    background: var(--bg-elev2);
+    border: 1px solid var(--border);
+    color: var(--text);
     font-size: 12.5px;
     line-height: 1.45;
     word-break: break-word;
@@ -366,11 +469,13 @@
   .update-modal .action-btn { margin-top: 16px; }
   body.update-forced { overflow: hidden; }
   body.update-forced .close-btn { visibility: hidden; pointer-events: none; }
-  @media (max-width: 640px) {
+  @media (max-width: 760px) {
     .page { padding: 22px 16px 36px; }
     .row { flex-direction: column; align-items: flex-start; gap: 12px; }
-    .options { justify-content: flex-start; }
+    .options, .chips { justify-content: flex-start; }
     .toggle-row { flex-direction: row; align-items: center; }
+    .range-row { grid-template-columns: 1fr; gap: 8px; }
+    .range-value { text-align: left; }
   }
 </style>
 </head>
@@ -451,8 +556,62 @@
 
       <section class="card">
         <div class="card-head">
+          <h2 id="appearanceTitle">Appearance &amp; system</h2>
+          <p id="appearanceDesc">Choose a theme and control how the app integrates with Windows.</p>
+        </div>
+        <div class="row">
+          <div class="row-label">
+            <div class="row-title" id="themeLabel">Theme</div>
+            <div class="hint" id="themeHint">Changes the colors used across the app.</div>
+          </div>
+          <div class="select-wrap">
+            <select id="theme" aria-label="Theme">
+              <option value="graphite">Graphite</option>
+              <option value="obsidian">Obsidian</option>
+              <option value="slate">Slate</option>
+              <option value="ivory">Ivory</option>
+            </select>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <div class="row toggle-row">
+          <div class="row-label">
+            <div class="row-title" id="startupLabel">Launch with Windows</div>
+            <div class="hint" id="startupHint">Starts minimized to the system tray when you sign in.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="launchAtStartup">
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="divider"></div>
+        <div class="row toggle-row">
+          <div class="row-label">
+            <div class="row-title" id="notificationsLabel">Track notifications</div>
+            <div class="hint" id="notificationsHint">Show a Windows notification when a new track starts playing.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="notificationsEnabled">
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="divider"></div>
+        <div class="row toggle-row">
+          <div class="row-label">
+            <div class="row-title" id="hotkeysLabel">Global media hotkeys</div>
+            <div class="hint" id="hotkeysHint">Ctrl+Alt+Space: Play/Pause · Ctrl+Alt+Left/Right: Previous/Next</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="globalHotkeysEnabled">
+            <span class="slider"></span>
+          </label>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
           <h2 id="presenceTitle">Discord presence</h2>
-          <p id="presenceDesc">Choose which buttons appear on your Discord activity card.</p>
+          <p id="presenceDesc">Choose how your Discord activity card looks and behaves.</p>
         </div>
         <div class="row toggle-row">
           <div class="row-label">
@@ -472,6 +631,39 @@
           </div>
           <label class="switch">
             <input type="checkbox" id="showAd">
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="divider"></div>
+        <div class="row toggle-row">
+          <div class="row-label">
+            <div class="row-title" id="hidePausedLabel">Hide when paused</div>
+            <div class="hint" id="hidePausedHint">Clears your Discord activity while playback is paused.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="discordHidePaused">
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="divider"></div>
+        <div class="row toggle-row">
+          <div class="row-label">
+            <div class="row-title" id="showProgressLabel">Show playback progress</div>
+            <div class="hint" id="showProgressHint">Show the song progress bar on your Discord activity.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="discordShowProgress">
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="divider"></div>
+        <div class="row toggle-row">
+          <div class="row-label">
+            <div class="row-title" id="musicPausedLabel">Keep track button when paused</div>
+            <div class="hint" id="musicPausedHint">Keep the YouTube Music button visible while paused.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="discordMusicButtonPaused">
             <span class="slider"></span>
           </label>
         </div>
@@ -503,6 +695,58 @@
             <span class="slider"></span>
           </label>
         </div>
+        <div class="divider"></div>
+        <div class="row toggle-row">
+          <div class="row-label">
+            <div class="row-title" id="widgetCompactLabel">Compact mode</div>
+            <div class="hint" id="widgetCompactHint">Use a slimmer widget without the artist line.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="widgetCompact">
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="divider"></div>
+        <div class="row toggle-row">
+          <div class="row-label">
+            <div class="row-title" id="widgetLockedLabel">Lock position</div>
+            <div class="hint" id="widgetLockedHint">Prevent dragging the widget around.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="widgetLocked">
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="divider"></div>
+        <div class="range-row">
+          <div class="row-label">
+            <div class="row-title" id="widgetOpacityLabel">Widget opacity</div>
+            <div class="hint" id="widgetOpacityHint">Control how transparent the widget is.</div>
+          </div>
+          <input class="range-slider" type="range" min="30" max="100" step="5" value="100" id="widgetOpacity" aria-label="Widget opacity">
+          <span class="range-value" id="widgetOpacityValue">100%</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 id="sleepTitle">Sleep timer</h2>
+          <p id="sleepDesc">Pause playback automatically after a set amount of time.</p>
+        </div>
+        <div class="row">
+          <div class="row-label">
+            <div class="row-title" id="sleepLabel">Timer</div>
+            <div class="hint" id="sleepHint">Playback will pause when the timer reaches zero.</div>
+          </div>
+          <div class="chips" id="sleepChips">
+            <button class="chip" type="button" data-minutes="0" id="sleepOff">Off</button>
+            <button class="chip" type="button" data-minutes="15">15 min</button>
+            <button class="chip" type="button" data-minutes="30">30 min</button>
+            <button class="chip" type="button" data-minutes="60">60 min</button>
+            <button class="chip" type="button" data-minutes="90">90 min</button>
+          </div>
+        </div>
+        <p class="status-line" id="sleepStatus" hidden></p>
       </section>
 
       <section class="card">
@@ -531,11 +775,29 @@
         <div class="row update-row">
           <div class="row-label">
             <div class="row-title" id="updatesLabel">Application updates</div>
-            <div class="hint" id="updatesVersion">Current version: 1.0.2</div>
+            <div class="hint" id="updatesVersion">Current version: 1.0.5</div>
           </div>
           <button class="action-btn" id="checkUpdatesBtn" type="button">Check for updates</button>
         </div>
-        <p class="update-status" id="updateStatus" hidden></p>
+        <p class="status-line" id="updateStatus" hidden></p>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 id="backupTitle">Settings backup</h2>
+          <p id="backupDesc">Export your settings to a file or restore them from a backup.</p>
+        </div>
+        <div class="row">
+          <div class="row-label">
+            <div class="row-title" id="backupLabel">Configuration file</div>
+            <div class="hint" id="backupHint">Includes theme, equalizer, Discord and widget preferences.</div>
+          </div>
+          <div class="btn-row">
+            <button class="action-btn" id="exportSettingsBtn" type="button">Export</button>
+            <button class="action-btn" id="importSettingsBtn" type="button">Import</button>
+          </div>
+        </div>
+        <p class="status-line" id="backupStatus" hidden></p>
       </section>
 
       <p class="footer-note" id="footerNote">Changes are saved automatically.</p>
@@ -556,12 +818,12 @@
       <div class="update-versions">
         <div class="version-box">
           <span class="version-label" id="updateCurrentLabel">Current version</span>
-          <span class="version-value" id="updateCurrentValue">1.0.2</span>
+          <span class="version-value" id="updateCurrentValue">1.0.5</span>
         </div>
         <div class="version-arrow" aria-hidden="true">→</div>
         <div class="version-box">
           <span class="version-label" id="updateNewLabel">New version</span>
-          <span class="version-value" id="updateNewValue">1.0.3</span>
+          <span class="version-value" id="updateNewValue">1.0.5</span>
         </div>
       </div>
       <div class="update-progress" id="updateProgress">
@@ -592,18 +854,47 @@
           minTaskbarLabel: 'Minimize to taskbar',
           minTrayLabel: 'Minimize to system tray',
           minWidgetLabel: 'Switch to floating widget',
+          appearanceTitle: 'Appearance & system',
+          appearanceDesc: 'Choose a theme and control how the app integrates with Windows.',
+          themeLabel: 'Theme',
+          themeHint: 'Changes the colors used across the app.',
+          startupLabel: 'Launch with Windows',
+          startupHint: 'Starts minimized to the system tray when you sign in.',
+          notificationsLabel: 'Track notifications',
+          notificationsHint: 'Show a Windows notification when a new track starts playing.',
+          hotkeysLabel: 'Global media hotkeys',
+          hotkeysHint: 'Ctrl+Alt+Space: Play/Pause · Ctrl+Alt+Left/Right: Previous/Next',
           presenceTitle: 'Discord presence',
-          presenceDesc: 'Choose which buttons appear on your Discord activity card.',
+          presenceDesc: 'Choose how your Discord activity card looks and behaves.',
           musicBtnLabel: 'Show YouTube Music button',
           musicBtnHint: 'Adds a clickable link to the current track.',
           adBtnLabel: 'Show ad / support button',
           adBtnHint: 'Adds the cihatksm.com support button.',
+          hidePausedLabel: 'Hide when paused',
+          hidePausedHint: 'Clears your Discord activity while playback is paused.',
+          showProgressLabel: 'Show playback progress',
+          showProgressHint: 'Show the song progress bar on your Discord activity.',
+          musicPausedLabel: 'Keep track button when paused',
+          musicPausedHint: 'Keep the YouTube Music button visible while paused.',
           widgetTitle: 'Floating widget',
           widgetDesc: 'Show a small always-on-top player that stays above other windows.',
           widgetVisibleLabel: 'Show floating widget',
           widgetVisibleHint: 'Toggle the mini player overlay.',
           widgetTopLabel: 'Always on top',
           widgetTopHint: 'Keep the widget above other windows.',
+          widgetCompactLabel: 'Compact mode',
+          widgetCompactHint: 'Use a slimmer widget without the artist line.',
+          widgetLockedLabel: 'Lock position',
+          widgetLockedHint: 'Prevent dragging the widget around.',
+          widgetOpacityLabel: 'Widget opacity',
+          widgetOpacityHint: 'Control how transparent the widget is.',
+          sleepTitle: 'Sleep timer',
+          sleepDesc: 'Pause playback automatically after a set amount of time.',
+          sleepLabel: 'Timer',
+          sleepHint: 'Playback will pause when the timer reaches zero.',
+          sleepOff: 'Off',
+          sleepMin: '{n} min',
+          sleepActive: 'Playback will pause in {time}',
           languageTitle: 'Language',
           languageDesc: 'Select the language used in the app interface.',
           languageLabel: 'Interface language',
@@ -623,6 +914,15 @@
           updateInstalling: 'Installing update...',
           updateFailed: 'Update failed. Please try again.',
           retryUpdate: 'Retry',
+          backupTitle: 'Settings backup',
+          backupDesc: 'Export your settings to a file or restore them from a backup.',
+          backupLabel: 'Configuration file',
+          backupHint: 'Includes theme, equalizer, Discord and widget preferences.',
+          exportBtn: 'Export',
+          importBtn: 'Import',
+          backupExported: 'Settings exported successfully.',
+          backupImported: 'Settings imported successfully.',
+          backupError: 'Could not read or write the settings file.',
           footerNote: 'Changes are saved automatically.'
         },
         tr: {
@@ -641,18 +941,47 @@
           minTaskbarLabel: 'Görev çubuğuna küçült',
           minTrayLabel: 'Sistem tepsisine küçült',
           minWidgetLabel: 'Yüzen widget\'a geç',
+          appearanceTitle: 'Görünüm ve sistem',
+          appearanceDesc: 'Bir tema seçin ve uygulamanın Windows ile nasıl çalışacağını kontrol edin.',
+          themeLabel: 'Tema',
+          themeHint: 'Uygulama genelinde kullanılan renkleri değiştirir.',
+          startupLabel: 'Windows ile başlat',
+          startupHint: 'Oturum açtığınızda sistem tepsisine küçültülmüş olarak başlar.',
+          notificationsLabel: 'Şarkı bildirimleri',
+          notificationsHint: 'Yeni bir şarkı çalmaya başladığında Windows bildirimi gösterir.',
+          hotkeysLabel: 'Global medya kısayolları',
+          hotkeysHint: 'Ctrl+Alt+Space: Oynat/Duraklat · Ctrl+Alt+Sol/Sağ: Önceki/Sonraki',
           presenceTitle: 'Discord görünümü',
-          presenceDesc: 'Discord etkinlik kartınızda hangi butonların görüneceğini seçin.',
+          presenceDesc: 'Discord etkinlik kartınızın nasıl görüneceğini ve davranacağını seçin.',
           musicBtnLabel: 'YouTube Music butonunu göster',
           musicBtnHint: 'Çalan şarkıya tıklanabilir bir bağlantı ekler.',
           adBtnLabel: 'Reklam / destek butonunu göster',
           adBtnHint: 'cihatksm.com destek butonunu ekler.',
+          hidePausedLabel: 'Duraklatıldığında gizle',
+          hidePausedHint: 'Çalma duraklatıldığında Discord etkinliğini temizler.',
+          showProgressLabel: 'Çalma ilerlemesini göster',
+          showProgressHint: 'Discord etkinliğinde şarkı ilerleme çubuğunu gösterir.',
+          musicPausedLabel: 'Duraklatıldığında şarkı butonunu koru',
+          musicPausedHint: 'Duraklatıldığında YouTube Music butonunu görünür tutar.',
           widgetTitle: 'Yüzen widget',
           widgetDesc: 'Diğer pencerelerin üzerinde kalan küçük bir oynatıcı gösterir.',
           widgetVisibleLabel: 'Yüzen widget\'ı göster',
           widgetVisibleHint: 'Mini oynatıcı katmanını açıp kapatın.',
           widgetTopLabel: 'Her zaman üstte',
           widgetTopHint: 'Widget\'ı diğer pencerelerin üstünde tutar.',
+          widgetCompactLabel: 'Kompakt mod',
+          widgetCompactHint: 'Sanatçı satırı olmadan daha ince bir widget kullanır.',
+          widgetLockedLabel: 'Konumu kilitle',
+          widgetLockedHint: 'Widget\'ın sürüklenmesini engeller.',
+          widgetOpacityLabel: 'Widget opaklığı',
+          widgetOpacityHint: 'Widget\'ın ne kadar saydam olacağını ayarlar.',
+          sleepTitle: 'Uyku zamanlayıcısı',
+          sleepDesc: 'Belirli bir süre sonra çalmayı otomatik olarak duraklatır.',
+          sleepLabel: 'Zamanlayıcı',
+          sleepHint: 'Zamanlayıcı sıfırlandığında çalma duraklatılır.',
+          sleepOff: 'Kapalı',
+          sleepMin: '{n} dk',
+          sleepActive: 'Çalma {time} sonra duraklatılacak',
           languageTitle: 'Dil',
           languageDesc: 'Uygulama arayüzünde kullanılacak dili seçin.',
           languageLabel: 'Arayüz dili',
@@ -672,6 +1001,15 @@
           updateInstalling: 'Güncelleme kuruluyor...',
           updateFailed: 'Güncelleme başarısız oldu. Lütfen tekrar deneyin.',
           retryUpdate: 'Tekrar dene',
+          backupTitle: 'Ayar yedeği',
+          backupDesc: 'Ayarlarınızı bir dosyaya aktarın veya yedekten geri yükleyin.',
+          backupLabel: 'Yapılandırma dosyası',
+          backupHint: 'Tema, ekolayzer, Discord ve widget tercihlerini içerir.',
+          exportBtn: 'Dışa Aktar',
+          importBtn: 'İçe Aktar',
+          backupExported: 'Ayarlar başarıyla dışa aktarıldı.',
+          backupImported: 'Ayarlar başarıyla içe aktarıldı.',
+          backupError: 'Ayar dosyası okunamadı veya yazılamadı.',
           footerNote: 'Değişiklikler otomatik olarak kaydedilir.'
         }
       };
@@ -692,18 +1030,57 @@
         minTaskbarLabel: document.getElementById('minTaskbarLabel'),
         minTrayLabel: document.getElementById('minTrayLabel'),
         minWidgetLabel: document.getElementById('minWidgetLabel'),
+        appearanceTitle: document.getElementById('appearanceTitle'),
+        appearanceDesc: document.getElementById('appearanceDesc'),
+        themeLabel: document.getElementById('themeLabel'),
+        themeHint: document.getElementById('themeHint'),
+        theme: document.getElementById('theme'),
+        startupLabel: document.getElementById('startupLabel'),
+        startupHint: document.getElementById('startupHint'),
+        launchAtStartup: document.getElementById('launchAtStartup'),
+        notificationsLabel: document.getElementById('notificationsLabel'),
+        notificationsHint: document.getElementById('notificationsHint'),
+        notificationsEnabled: document.getElementById('notificationsEnabled'),
+        hotkeysLabel: document.getElementById('hotkeysLabel'),
+        hotkeysHint: document.getElementById('hotkeysHint'),
+        globalHotkeysEnabled: document.getElementById('globalHotkeysEnabled'),
         presenceTitle: document.getElementById('presenceTitle'),
         presenceDesc: document.getElementById('presenceDesc'),
         musicBtnLabel: document.getElementById('musicBtnLabel'),
         musicBtnHint: document.getElementById('musicBtnHint'),
         adBtnLabel: document.getElementById('adBtnLabel'),
         adBtnHint: document.getElementById('adBtnHint'),
+        hidePausedLabel: document.getElementById('hidePausedLabel'),
+        hidePausedHint: document.getElementById('hidePausedHint'),
+        discordHidePaused: document.getElementById('discordHidePaused'),
+        showProgressLabel: document.getElementById('showProgressLabel'),
+        showProgressHint: document.getElementById('showProgressHint'),
+        discordShowProgress: document.getElementById('discordShowProgress'),
+        musicPausedLabel: document.getElementById('musicPausedLabel'),
+        musicPausedHint: document.getElementById('musicPausedHint'),
+        discordMusicButtonPaused: document.getElementById('discordMusicButtonPaused'),
         widgetTitle: document.getElementById('widgetTitle'),
         widgetDesc: document.getElementById('widgetDesc'),
         widgetVisibleLabel: document.getElementById('widgetVisibleLabel'),
         widgetVisibleHint: document.getElementById('widgetVisibleHint'),
         widgetTopLabel: document.getElementById('widgetTopLabel'),
         widgetTopHint: document.getElementById('widgetTopHint'),
+        widgetCompactLabel: document.getElementById('widgetCompactLabel'),
+        widgetCompactHint: document.getElementById('widgetCompactHint'),
+        widgetCompact: document.getElementById('widgetCompact'),
+        widgetLockedLabel: document.getElementById('widgetLockedLabel'),
+        widgetLockedHint: document.getElementById('widgetLockedHint'),
+        widgetLocked: document.getElementById('widgetLocked'),
+        widgetOpacityLabel: document.getElementById('widgetOpacityLabel'),
+        widgetOpacityHint: document.getElementById('widgetOpacityHint'),
+        widgetOpacity: document.getElementById('widgetOpacity'),
+        widgetOpacityValue: document.getElementById('widgetOpacityValue'),
+        sleepTitle: document.getElementById('sleepTitle'),
+        sleepDesc: document.getElementById('sleepDesc'),
+        sleepLabel: document.getElementById('sleepLabel'),
+        sleepHint: document.getElementById('sleepHint'),
+        sleepChips: document.getElementById('sleepChips'),
+        sleepStatus: document.getElementById('sleepStatus'),
         languageTitle: document.getElementById('languageTitle'),
         languageDesc: document.getElementById('languageDesc'),
         languageLabel: document.getElementById('languageLabel'),
@@ -713,6 +1090,13 @@
         updatesVersion: document.getElementById('updatesVersion'),
         checkUpdatesBtn: document.getElementById('checkUpdatesBtn'),
         updateStatus: document.getElementById('updateStatus'),
+        backupTitle: document.getElementById('backupTitle'),
+        backupDesc: document.getElementById('backupDesc'),
+        backupLabel: document.getElementById('backupLabel'),
+        backupHint: document.getElementById('backupHint'),
+        exportSettingsBtn: document.getElementById('exportSettingsBtn'),
+        importSettingsBtn: document.getElementById('importSettingsBtn'),
+        backupStatus: document.getElementById('backupStatus'),
         updateOverlay: document.getElementById('updateOverlay'),
         updateModalTitle: document.getElementById('updateModalTitle'),
         updateModalDesc: document.getElementById('updateModalDesc'),
@@ -734,8 +1118,12 @@
 
       let appVersion = '';
       let updateStatusState = 'idle';
+      let backupStatusState = 'idle';
       let forcedUpdateActive = false;
       let updateOverlayData = null;
+      let sleepTimerState = { active: false, remaining: 0 };
+      let sleepSelected = 0;
+      let theme = 'graphite';
 
       let settings = {
         language: 'en',
@@ -744,7 +1132,17 @@
         showMusicButton: true,
         showAdButton: true,
         widgetVisible: false,
-        widgetAlwaysOnTop: true
+        widgetAlwaysOnTop: true,
+        theme: 'graphite',
+        launchAtStartup: false,
+        notificationsEnabled: true,
+        globalHotkeysEnabled: false,
+        discordHidePaused: false,
+        discordShowProgress: true,
+        discordMusicButtonPaused: false,
+        widgetCompact: false,
+        widgetOpacity: 1,
+        widgetLocked: false
       };
 
       function post(payload) {
@@ -764,8 +1162,24 @@
           showMusicButton: settings.showMusicButton,
           showAdButton: settings.showAdButton,
           widgetVisible: settings.widgetVisible,
-          widgetAlwaysOnTop: settings.widgetAlwaysOnTop
+          widgetAlwaysOnTop: settings.widgetAlwaysOnTop,
+          theme: settings.theme,
+          launchAtStartup: settings.launchAtStartup,
+          notificationsEnabled: settings.notificationsEnabled,
+          globalHotkeysEnabled: settings.globalHotkeysEnabled,
+          discordHidePaused: settings.discordHidePaused,
+          discordShowProgress: settings.discordShowProgress,
+          discordMusicButtonPaused: settings.discordMusicButtonPaused,
+          widgetCompact: settings.widgetCompact,
+          widgetOpacity: settings.widgetOpacity,
+          widgetLocked: settings.widgetLocked
         });
+      }
+
+      let settingsTimer = null;
+      function scheduleSettings() {
+        clearTimeout(settingsTimer);
+        settingsTimer = setTimeout(postSettings, 60);
       }
 
       function normalizeSettings() {
@@ -776,51 +1190,46 @@
         settings.showAdButton = !!settings.showAdButton;
         settings.widgetVisible = !!settings.widgetVisible;
         settings.widgetAlwaysOnTop = !!settings.widgetAlwaysOnTop;
+        settings.theme = ['graphite', 'obsidian', 'slate', 'ivory'].includes(settings.theme) ? settings.theme : 'graphite';
+        settings.launchAtStartup = !!settings.launchAtStartup;
+        settings.notificationsEnabled = !!settings.notificationsEnabled;
+        settings.globalHotkeysEnabled = !!settings.globalHotkeysEnabled;
+        settings.discordHidePaused = !!settings.discordHidePaused;
+        settings.discordShowProgress = !!settings.discordShowProgress;
+        settings.discordMusicButtonPaused = !!settings.discordMusicButtonPaused;
+        settings.widgetCompact = !!settings.widgetCompact;
+        const opacity = Number(settings.widgetOpacity);
+        settings.widgetOpacity = Number.isFinite(opacity) ? Math.max(0.3, Math.min(1, opacity)) : 1;
+        settings.widgetLocked = !!settings.widgetLocked;
       }
 
-      function applyTranslations() {
+      function applyTheme(value) {
+        theme = ['obsidian', 'slate', 'ivory'].includes(value) ? value : 'graphite';
+        document.documentElement.dataset.theme = theme;
+      }
+
+      window.applyTheme = applyTheme;
+
+      function formatRemaining(totalSeconds) {
+        const seconds = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+        const m = Math.floor(seconds / 60);
+        const s = seconds % 60;
+        return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+      }
+
+      function renderSleepTimer() {
         const t = STRINGS[settings.language] || STRINGS.en;
-        document.documentElement.lang = settings.language;
-        document.title = t.title;
-        els.pageTitle.textContent = t.title;
-        els.pageSubtitle.textContent = t.subtitle;
-        els.closeBtn.title = t.closeTitle;
-        els.closeBtn.setAttribute('aria-label', t.closeTitle);
-        els.behaviorTitle.textContent = t.behaviorTitle;
-        els.behaviorDesc.textContent = t.behaviorDesc;
-        els.closeLabel.textContent = t.closeLabel;
-        els.closeHint.textContent = t.closeHint;
-        els.closeTrayLabel.textContent = t.closeTrayLabel;
-        els.closeWidgetLabel.textContent = t.closeWidgetLabel;
-        els.closeExitLabel.textContent = t.closeExitLabel;
-        els.minLabel.textContent = t.minLabel;
-        els.minHint.textContent = t.minHint;
-        els.minTaskbarLabel.textContent = t.minTaskbarLabel;
-        els.minTrayLabel.textContent = t.minTrayLabel;
-        els.minWidgetLabel.textContent = t.minWidgetLabel;
-        els.presenceTitle.textContent = t.presenceTitle;
-        els.presenceDesc.textContent = t.presenceDesc;
-        els.musicBtnLabel.textContent = t.musicBtnLabel;
-        els.musicBtnHint.textContent = t.musicBtnHint;
-        els.adBtnLabel.textContent = t.adBtnLabel;
-        els.adBtnHint.textContent = t.adBtnHint;
-        els.widgetTitle.textContent = t.widgetTitle;
-        els.widgetDesc.textContent = t.widgetDesc;
-        els.widgetVisibleLabel.textContent = t.widgetVisibleLabel;
-        els.widgetVisibleHint.textContent = t.widgetVisibleHint;
-        els.widgetTopLabel.textContent = t.widgetTopLabel;
-        els.widgetTopHint.textContent = t.widgetTopHint;
-        els.languageTitle.textContent = t.languageTitle;
-        els.languageDesc.textContent = t.languageDesc;
-        els.languageLabel.textContent = t.languageLabel;
-        els.updatesTitle.textContent = t.updatesTitle;
-        els.updatesDesc.textContent = t.updatesDesc;
-        els.updatesLabel.textContent = t.updatesLabel;
-        els.updatesVersion.textContent = t.currentVersion.replace('{version}', appVersion || '—');
-        els.footerNote.textContent = t.footerNote;
-        els.language.setAttribute('aria-label', t.languageLabel);
-        renderUpdateStatus();
-        renderUpdateOverlay();
+        els.sleepChips.querySelectorAll('.chip').forEach((chip) => {
+          const minutes = Number(chip.getAttribute('data-minutes') || 0);
+          chip.classList.toggle('active', sleepSelected === minutes && (minutes > 0 ? sleepTimerState.active : !sleepTimerState.active));
+        });
+        if (sleepTimerState.active) {
+          els.sleepStatus.hidden = false;
+          els.sleepStatus.textContent = t.sleepActive.replace('{time}', formatRemaining(sleepTimerState.remaining));
+        } else {
+          els.sleepStatus.hidden = true;
+          els.sleepStatus.textContent = '';
+        }
       }
 
       function renderUpdateStatus() {
@@ -839,6 +1248,23 @@
         } else {
           els.updateStatus.hidden = true;
           els.updateStatus.textContent = '';
+        }
+      }
+
+      function renderBackupStatus() {
+        const t = STRINGS[settings.language] || STRINGS.en;
+        if (backupStatusState === 'exported') {
+          els.backupStatus.hidden = false;
+          els.backupStatus.textContent = t.backupExported;
+        } else if (backupStatusState === 'imported') {
+          els.backupStatus.hidden = false;
+          els.backupStatus.textContent = t.backupImported;
+        } else if (backupStatusState === 'error') {
+          els.backupStatus.hidden = false;
+          els.backupStatus.textContent = t.backupError;
+        } else {
+          els.backupStatus.hidden = true;
+          els.backupStatus.textContent = '';
         }
       }
 
@@ -865,24 +1291,93 @@
         els.retryUpdateBtn.textContent = t.retryUpdate;
       }
 
-      window.showUpdateOverlay = function (info) {
-        if (!info) return;
-        updateOverlayData = info;
-        forcedUpdateActive = true;
-        document.body.classList.add('update-forced');
-        updateStatusState = 'idle';
+      function applyTranslations() {
+        const t = STRINGS[settings.language] || STRINGS.en;
+        document.documentElement.lang = settings.language;
+        document.title = t.title;
+        els.pageTitle.textContent = t.title;
+        els.pageSubtitle.textContent = t.subtitle;
+        els.closeBtn.title = t.closeTitle;
+        els.closeBtn.setAttribute('aria-label', t.closeTitle);
+        els.behaviorTitle.textContent = t.behaviorTitle;
+        els.behaviorDesc.textContent = t.behaviorDesc;
+        els.closeLabel.textContent = t.closeLabel;
+        els.closeHint.textContent = t.closeHint;
+        els.closeTrayLabel.textContent = t.closeTrayLabel;
+        els.closeWidgetLabel.textContent = t.closeWidgetLabel;
+        els.closeExitLabel.textContent = t.closeExitLabel;
+        els.minLabel.textContent = t.minLabel;
+        els.minHint.textContent = t.minHint;
+        els.minTaskbarLabel.textContent = t.minTaskbarLabel;
+        els.minTrayLabel.textContent = t.minTrayLabel;
+        els.minWidgetLabel.textContent = t.minWidgetLabel;
+        els.appearanceTitle.textContent = t.appearanceTitle;
+        els.appearanceDesc.textContent = t.appearanceDesc;
+        els.themeLabel.textContent = t.themeLabel;
+        els.themeHint.textContent = t.themeHint;
+        els.startupLabel.textContent = t.startupLabel;
+        els.startupHint.textContent = t.startupHint;
+        els.notificationsLabel.textContent = t.notificationsLabel;
+        els.notificationsHint.textContent = t.notificationsHint;
+        els.hotkeysLabel.textContent = t.hotkeysLabel;
+        els.hotkeysHint.textContent = t.hotkeysHint;
+        els.presenceTitle.textContent = t.presenceTitle;
+        els.presenceDesc.textContent = t.presenceDesc;
+        els.musicBtnLabel.textContent = t.musicBtnLabel;
+        els.musicBtnHint.textContent = t.musicBtnHint;
+        els.adBtnLabel.textContent = t.adBtnLabel;
+        els.adBtnHint.textContent = t.adBtnHint;
+        els.hidePausedLabel.textContent = t.hidePausedLabel;
+        els.hidePausedHint.textContent = t.hidePausedHint;
+        els.showProgressLabel.textContent = t.showProgressLabel;
+        els.showProgressHint.textContent = t.showProgressHint;
+        els.musicPausedLabel.textContent = t.musicPausedLabel;
+        els.musicPausedHint.textContent = t.musicPausedHint;
+        els.widgetTitle.textContent = t.widgetTitle;
+        els.widgetDesc.textContent = t.widgetDesc;
+        els.widgetVisibleLabel.textContent = t.widgetVisibleLabel;
+        els.widgetVisibleHint.textContent = t.widgetVisibleHint;
+        els.widgetTopLabel.textContent = t.widgetTopLabel;
+        els.widgetTopHint.textContent = t.widgetTopHint;
+        els.widgetCompactLabel.textContent = t.widgetCompactLabel;
+        els.widgetCompactHint.textContent = t.widgetCompactHint;
+        els.widgetLockedLabel.textContent = t.widgetLockedLabel;
+        els.widgetLockedHint.textContent = t.widgetLockedHint;
+        els.widgetOpacityLabel.textContent = t.widgetOpacityLabel;
+        els.widgetOpacityHint.textContent = t.widgetOpacityHint;
+        els.sleepTitle.textContent = t.sleepTitle;
+        els.sleepDesc.textContent = t.sleepDesc;
+        els.sleepLabel.textContent = t.sleepLabel;
+        els.sleepHint.textContent = t.sleepHint;
+        els.sleepChips.querySelectorAll('.chip').forEach((chip) => {
+          const minutes = Number(chip.getAttribute('data-minutes') || 0);
+          chip.textContent = minutes === 0 ? t.sleepOff : t.sleepMin.replace('{n}', String(minutes));
+        });
+        els.languageTitle.textContent = t.languageTitle;
+        els.languageDesc.textContent = t.languageDesc;
+        els.languageLabel.textContent = t.languageLabel;
+        els.updatesTitle.textContent = t.updatesTitle;
+        els.updatesDesc.textContent = t.updatesDesc;
+        els.updatesLabel.textContent = t.updatesLabel;
+        els.updatesVersion.textContent = t.currentVersion.replace('{version}', appVersion || '—');
+        els.backupTitle.textContent = t.backupTitle;
+        els.backupDesc.textContent = t.backupDesc;
+        els.backupLabel.textContent = t.backupLabel;
+        els.backupHint.textContent = t.backupHint;
+        els.exportSettingsBtn.textContent = t.exportBtn;
+        els.importSettingsBtn.textContent = t.importBtn;
+        els.footerNote.textContent = t.footerNote;
+        els.language.setAttribute('aria-label', t.languageLabel);
+        els.theme.setAttribute('aria-label', t.themeLabel);
+        renderSleepTimer();
         renderUpdateStatus();
+        renderBackupStatus();
         renderUpdateOverlay();
-      };
-
-      window.setUpdateStatus = function (state) {
-        if (forcedUpdateActive) return;
-        updateStatusState = state === 'latest' || state === 'error' || state === 'checking' ? state : 'idle';
-        renderUpdateStatus();
-      };
+      }
 
       function render() {
         normalizeSettings();
+        applyTheme(settings.theme);
         const closeRadio = document.querySelector('input[name="closeAction"][value="' + settings.closeAction + '"]');
         if (closeRadio) closeRadio.checked = true;
         const minRadio = document.querySelector('input[name="minimizeAction"][value="' + settings.minimizeAction + '"]');
@@ -891,6 +1386,17 @@
         els.showAd.checked = settings.showAdButton;
         els.widgetVisible.checked = settings.widgetVisible;
         els.widgetAlwaysOnTop.checked = settings.widgetAlwaysOnTop;
+        els.launchAtStartup.checked = settings.launchAtStartup;
+        els.notificationsEnabled.checked = settings.notificationsEnabled;
+        els.globalHotkeysEnabled.checked = settings.globalHotkeysEnabled;
+        els.discordHidePaused.checked = settings.discordHidePaused;
+        els.discordShowProgress.checked = settings.discordShowProgress;
+        els.discordMusicButtonPaused.checked = settings.discordMusicButtonPaused;
+        els.widgetCompact.checked = settings.widgetCompact;
+        els.widgetLocked.checked = settings.widgetLocked;
+        els.widgetOpacity.value = String(Math.round(settings.widgetOpacity * 100));
+        els.widgetOpacityValue.textContent = Math.round(settings.widgetOpacity * 100) + '%';
+        els.theme.value = settings.theme;
         els.language.value = settings.language;
         applyTranslations();
       }
@@ -900,6 +1406,35 @@
         if (incoming.version) appVersion = String(incoming.version);
         settings = Object.assign({}, settings, incoming);
         render();
+      };
+
+      window.setUpdateStatus = function (state) {
+        if (forcedUpdateActive) return;
+        updateStatusState = state === 'latest' || state === 'error' || state === 'checking' ? state : 'idle';
+        renderUpdateStatus();
+      };
+
+      window.setBackupStatus = function (state) {
+        backupStatusState = state === 'exported' || state === 'imported' || state === 'error' ? state : 'idle';
+        renderBackupStatus();
+      };
+
+      window.setSleepTimer = function (state) {
+        if (!state) return;
+        sleepTimerState.active = !!state.active;
+        sleepTimerState.remaining = Number(state.remaining) || 0;
+        if (!sleepTimerState.active) sleepSelected = 0;
+        renderSleepTimer();
+      };
+
+      window.showUpdateOverlay = function (info) {
+        if (!info) return;
+        updateOverlayData = info;
+        forcedUpdateActive = true;
+        document.body.classList.add('update-forced');
+        updateStatusState = 'idle';
+        renderUpdateStatus();
+        renderUpdateOverlay();
       };
 
       document.querySelectorAll('input[name="closeAction"]').forEach(function (input) {
@@ -920,23 +1455,36 @@
         });
       });
 
-      els.showMusic.addEventListener('change', function () {
-        settings.showMusicButton = els.showMusic.checked;
-        postSettings();
+      function bindToggle(el, key) {
+        el.addEventListener('change', function () {
+          settings[key] = el.checked;
+          postSettings();
+        });
+      }
+
+      bindToggle(els.showMusic, 'showMusicButton');
+      bindToggle(els.showAd, 'showAdButton');
+      bindToggle(els.widgetVisible, 'widgetVisible');
+      bindToggle(els.widgetAlwaysOnTop, 'widgetAlwaysOnTop');
+      bindToggle(els.launchAtStartup, 'launchAtStartup');
+      bindToggle(els.notificationsEnabled, 'notificationsEnabled');
+      bindToggle(els.globalHotkeysEnabled, 'globalHotkeysEnabled');
+      bindToggle(els.discordHidePaused, 'discordHidePaused');
+      bindToggle(els.discordShowProgress, 'discordShowProgress');
+      bindToggle(els.discordMusicButtonPaused, 'discordMusicButtonPaused');
+      bindToggle(els.widgetCompact, 'widgetCompact');
+      bindToggle(els.widgetLocked, 'widgetLocked');
+
+      els.widgetOpacity.addEventListener('input', function () {
+        const percent = Number(els.widgetOpacity.value) || 100;
+        settings.widgetOpacity = Math.max(0.3, Math.min(1, percent / 100));
+        els.widgetOpacityValue.textContent = percent + '%';
+        scheduleSettings();
       });
 
-      els.showAd.addEventListener('change', function () {
-        settings.showAdButton = els.showAd.checked;
-        postSettings();
-      });
-
-      els.widgetVisible.addEventListener('change', function () {
-        settings.widgetVisible = els.widgetVisible.checked;
-        postSettings();
-      });
-
-      els.widgetAlwaysOnTop.addEventListener('change', function () {
-        settings.widgetAlwaysOnTop = els.widgetAlwaysOnTop.checked;
+      els.theme.addEventListener('change', function () {
+        settings.theme = ['graphite', 'obsidian', 'slate', 'ivory'].includes(els.theme.value) ? els.theme.value : 'graphite';
+        applyTheme(settings.theme);
         postSettings();
       });
 
@@ -944,6 +1492,15 @@
         settings.language = els.language.value === 'tr' ? 'tr' : 'en';
         applyTranslations();
         postSettings();
+      });
+
+      els.sleepChips.addEventListener('click', function (event) {
+        const chip = event.target.closest('.chip');
+        if (!chip) return;
+        const minutes = Number(chip.getAttribute('data-minutes') || 0);
+        sleepSelected = minutes;
+        post({ action: 'sleep_timer', sleepTimerMinutes: minutes });
+        renderSleepTimer();
       });
 
       els.closeBtn.addEventListener('click', function () {
@@ -956,6 +1513,14 @@
         updateStatusState = 'checking';
         renderUpdateStatus();
         post({ action: 'check_updates' });
+      });
+
+      els.exportSettingsBtn.addEventListener('click', function () {
+        post({ action: 'export_settings' });
+      });
+
+      els.importSettingsBtn.addEventListener('click', function () {
+        post({ action: 'import_settings' });
       });
 
       els.retryUpdateBtn.addEventListener('click', function () {

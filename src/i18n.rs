@@ -27,6 +27,42 @@ pub fn tr(lang: &str, key: &str) -> &'static str {
         (false, "tray_show_ad") => "Show Ad Button",
         (true, "tray_show_ad") => "Reklam Butonunu Göster",
 
+        (false, "tray_now_playing_none") => "Not playing",
+        (true, "tray_now_playing_none") => "Çalmıyor",
+
+        (false, "tray_equalizer") => "Equalizer",
+        (true, "tray_equalizer") => "Ekolayzer",
+
+        (false, "tray_prev") => "Previous Track",
+        (true, "tray_prev") => "Önceki Parça",
+
+        (false, "tray_play") => "Play",
+        (true, "tray_play") => "Oynat",
+
+        (false, "tray_pause") => "Pause",
+        (true, "tray_pause") => "Duraklat",
+
+        (false, "tray_next") => "Next Track",
+        (true, "tray_next") => "Sonraki Parça",
+
+        (false, "tray_copy_link") => "Copy Song Link",
+        (true, "tray_copy_link") => "Şarkı Bağlantısını Kopyala",
+
+        (false, "tray_open_song") => "Open in Browser",
+        (true, "tray_open_song") => "Tarayıcıda Aç",
+
+        (false, "tray_playing_prefix") => "Playing",
+        (true, "tray_playing_prefix") => "Çalıyor",
+
+        (false, "tray_paused_prefix") => "Paused",
+        (true, "tray_paused_prefix") => "Duraklatıldı",
+
+        (false, "backup_export_title") => "Export Settings",
+        (true, "backup_export_title") => "Ayarları Dışa Aktar",
+
+        (false, "backup_import_title") => "Import Settings",
+        (true, "backup_import_title") => "Ayarları İçe Aktar",
+
         (false, "tray_exit") => "Exit",
         (true, "tray_exit") => "Çıkış",
 
