@@ -65,6 +65,19 @@ impl MusicState {
     }
 
     pub fn process(&mut self, mut data: MusicData) -> UpdateOutcome {
+        if !data.times.music_now.is_finite() || data.times.music_now < 0.0 {
+            data.times.music_now = 0.0;
+        }
+        if !data.times.music_max.is_finite() || data.times.music_max < 0.0 {
+            data.times.music_max = 0.0;
+        }
+        if data.times.music_max <= 0.0 {
+            data.times.music_max = 0.0;
+            data.times.music_now = 0.0;
+        } else if data.times.music_now > data.times.music_max {
+            data.times.music_now = data.times.music_max;
+        }
+
         let is_paused = match data.is_playing {
             Some(playing) => !playing,
             None => match &self.current {
@@ -286,6 +299,31 @@ mod tests {
             again.data.image_url,
             "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
         );
+    }
+
+    #[test]
+    fn sanitizes_invalid_times() {
+        let mut state = MusicState::new();
+        let mut data = sample_data(
+            "Song",
+            250.0,
+            "https://music.youtube.com/watch?v=dQw4w9WgXcQ",
+            "https://example.com/a.jpg",
+        );
+        data.times.music_max = 200.0;
+        let outcome = state.process(data);
+        assert_eq!(outcome.data.times.music_now, 200.0);
+
+        let mut unknown = sample_data(
+            "Song 2",
+            50.0,
+            "https://music.youtube.com/watch?v=dQw4w9WgXcQ",
+            "https://example.com/b.jpg",
+        );
+        unknown.times.music_max = 0.0;
+        let outcome = state.process(unknown);
+        assert_eq!(outcome.data.times.music_now, 0.0);
+        assert_eq!(outcome.data.times.music_max, 0.0);
     }
 
     #[test]
