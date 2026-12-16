@@ -1,19 +1,21 @@
 Unicode true
 !include "MUI2.nsh"
 
-!define APP_NAME "YouTube Music Discord RPC"
-!define APP_VERSION "1.0.7"
+!define APP_NAME "Youtube Music"
+!define LEGACY_APP_NAME "YouTube Music Discord RPC"
+!define APP_VERSION "1.0.8"
 !define APP_PUBLISHER "cihatksm"
 !define APP_URL "https://cihatksm.com"
 !define APP_EXE "ytmusic-discord-rpc.exe"
 !define APP_ROOT "${__FILEDIR__}"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\YouTubeMusicDiscordRPC"
-!define APP_KEY "Software\YouTube Music Discord RPC"
+!define APP_KEY "Software\Youtube Music"
+!define LEGACY_APP_KEY "Software\YouTube Music Discord RPC"
 
 Name "${APP_NAME}"
 Caption "${APP_NAME} Setup"
 BrandingText "${APP_PUBLISHER} - ${APP_URL}"
-OutFile "${APP_ROOT}\out\Youtube Music Discord RPC-v${APP_VERSION}-Setup.exe"
+OutFile "${APP_ROOT}\out\Youtube Music-v${APP_VERSION}-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\${APP_NAME}"
 InstallDirRegKey HKCU "${APP_KEY}" "InstallDir"
 RequestExecutionLevel user
@@ -23,7 +25,7 @@ SetCompressor /SOLID lzma
 ManifestDPIAware true
 ManifestSupportedOS all
 
-VIProductVersion "1.0.7.0"
+VIProductVersion "1.0.8.0"
 VIAddVersionKey "ProductName" "${APP_NAME}"
 VIAddVersionKey "ProductVersion" "${APP_VERSION}"
 VIAddVersionKey "FileVersion" "${APP_VERSION}"
@@ -51,6 +53,12 @@ Section "Application Files" SEC_MAIN
   SetShellVarContext current
   nsExec::ExecToLog 'taskkill /IM "${APP_EXE}" /F'
   Sleep 700
+  Delete "$DESKTOP\${LEGACY_APP_NAME}.lnk"
+  Delete "$SMPROGRAMS\${LEGACY_APP_NAME}\${LEGACY_APP_NAME}.lnk"
+  Delete "$SMPROGRAMS\${LEGACY_APP_NAME}\Uninstall ${LEGACY_APP_NAME}.lnk"
+  RMDir "$SMPROGRAMS\${LEGACY_APP_NAME}"
+  DeleteRegKey HKCU "${LEGACY_APP_KEY}"
+  RMDir /r "$LOCALAPPDATA\Programs\${LEGACY_APP_NAME}"
   SetOutPath "$INSTDIR"
   SetOverwrite on
   File "${APP_ROOT}\out\${APP_EXE}"
@@ -109,6 +117,11 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk"
   Delete "$SMPROGRAMS\${APP_NAME}\Uninstall ${APP_NAME}.lnk"
   RMDir "$SMPROGRAMS\${APP_NAME}"
+  Delete "$DESKTOP\${LEGACY_APP_NAME}.lnk"
+  Delete "$SMPROGRAMS\${LEGACY_APP_NAME}\${LEGACY_APP_NAME}.lnk"
+  Delete "$SMPROGRAMS\${LEGACY_APP_NAME}\Uninstall ${LEGACY_APP_NAME}.lnk"
+  RMDir "$SMPROGRAMS\${LEGACY_APP_NAME}"
+  DeleteRegKey HKCU "${LEGACY_APP_KEY}"
 
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
   DeleteRegKey HKCU "${APP_KEY}"

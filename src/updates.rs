@@ -231,9 +231,7 @@ pub fn download_update(info: &UpdateInfo) -> Result<PathBuf, String> {
             }
         })
         .collect();
-    let path = std::env::temp_dir().join(format!(
-        "Youtube Music Discord RPC-v{safe_version}-Setup.exe"
-    ));
+    let path = std::env::temp_dir().join(format!("Youtube Music-v{safe_version}-Setup.exe"));
     std::fs::write(&path, &bytes).map_err(|err| err.to_string())?;
     Ok(path)
 }

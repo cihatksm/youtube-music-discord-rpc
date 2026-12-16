@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>YouTube Music Widget</title>
+<title>Youtube Music Widget</title>
 <style>
   :root {
     --bg: #0c0c0c;
@@ -207,7 +207,7 @@
     <div class="meta">
       <div class="title-row">
         <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span class="title" id="title">YouTube Music</span>
+        <span class="title" id="title">Youtube Music</span>
       </div>
       <div class="artist" id="artist" style="display:none"></div>
     </div>
@@ -319,7 +319,7 @@
 
       function render() {
         const hasSong = !!state.name;
-        els.title.textContent = hasSong ? state.name : 'YouTube Music';
+        els.title.textContent = hasSong ? state.name : 'Youtube Music';
         els.title.setAttribute('title', hasSong ? state.name : '');
         els.artist.textContent = hasSong ? state.artists : '';
         els.artist.style.display = hasSong && state.artists ? '' : 'none';

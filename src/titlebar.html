@@ -85,12 +85,20 @@
     border-bottom: 1px solid var(--border);
   }
   .brand {
-    display: flex;
+    display: inline-flex;
     align-items: center;
+    justify-content: flex-start;
     gap: 8px;
     flex: 0 0 auto;
-    padding-right: 4px;
+    width: auto;
+    height: 30px;
+    padding: 0 8px 0 2px;
+    margin-left: -2px;
+    border-radius: 6px;
+    color: inherit;
+    cursor: pointer;
   }
+  .brand:hover { background: var(--bg-hover); }
   .logo {
     width: 24px;
     height: 24px;
@@ -274,13 +282,13 @@
 </head>
 <body>
   <div class="bar">
-    <div class="brand">
-      <div class="logo" aria-hidden="true">
+    <button id="home" class="brand" type="button" title="Home" aria-label="Home">
+      <span class="logo" aria-hidden="true">
         <img src="{{LOGO_DATA_URI}}" alt="">
-      </div>
-      <span class="app-name">YouTube Music</span>
+      </span>
+      <span class="app-name">Youtube Music</span>
       <span class="version">v{{VERSION}}</span>
-    </div>
+    </button>
 
     <div class="now" id="now">
       <div class="thumb" id="thumbWrap">
@@ -366,6 +374,7 @@
       };
 
       const els = {
+        home: document.getElementById('home'),
         now: document.getElementById('now'),
         thumbWrap: document.getElementById('thumbWrap'),
         thumb: document.getElementById('thumb'),
@@ -388,6 +397,7 @@
 
       const I18N = {
         en: {
+          home: 'Home',
           prev: 'Previous track',
           playPause: 'Play / Pause',
           next: 'Next track',
@@ -401,6 +411,7 @@
           close: 'Close'
         },
         tr: {
+          home: 'Ana sayfa',
           prev: 'Önceki parça',
           playPause: 'Oynat / Duraklat',
           next: 'Sonraki parça',
@@ -437,6 +448,7 @@
         const code = I18N[lang] ? lang : 'en';
         const t = I18N[code];
         document.documentElement.lang = code;
+        setLabel(els.home, t.home);
         setLabel(els.prev, t.prev);
         setLabel(els.playPause, t.playPause);
         setLabel(els.next, t.next);
@@ -527,6 +539,9 @@
         post('drag');
       });
 
+      els.home.addEventListener('click', function () {
+        post('home');
+      });
       els.prev.addEventListener('click', function () {
         if (state.name) post('prev');
       });

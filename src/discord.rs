@@ -623,6 +623,20 @@ pub fn spawn_discord_worker(
     tx
 }
 
+fn read_presence_settings(config: &SharedConfig) -> (bool, bool, bool, PresenceOptions) {
+    let cfg = config.lock().unwrap_or_else(|e| e.into_inner());
+    (
+        cfg.discord_enabled,
+        cfg.show_music_button,
+        cfg.show_ad_button,
+        PresenceOptions {
+            hide_paused: cfg.discord_hide_paused,
+            show_progress: cfg.discord_show_progress,
+            music_button_paused: cfg.discord_music_button_paused,
+        },
+    )
+}
+
 fn discord_worker_loop(
     client_id: String,
     config: SharedConfig,
@@ -638,54 +652,73 @@ fn discord_worker_loop(
     let mut rpc_call_count: u64 = 0;
     let mut rpc_error_count: u64 = 0;
     let mut last_stats = Instant::now();
+    let mut enabled = true;
 
     loop {
         let now = Instant::now();
+        let (cfg_enabled, _, _, options) = read_presence_settings(&config);
 
-        // Connection management
-        if let Some(client) = &ipc {
-            if !client.is_connected() {
-                log_dev(is_dev, "Discord RPC Disconnected - retrying...");
-                ipc = None;
+        if !cfg_enabled {
+            if enabled || ipc.is_some() {
+                if let Some(client) = ipc.take() {
+                    let _ = client.send_command(None);
+                }
+                desired = None;
                 last_sent = None;
-                next_retry = now + Duration::from_secs(10);
+                presence.set_options(options);
             }
-        }
-        if ipc.is_none() && now >= next_retry {
-            match DiscordIpc::connect(&client_id) {
-                Ok(client) => {
-                    log_dev(is_dev, "Discord RPC Connected");
-                    ipc = Some(client);
-                    last_sent = None;
-                }
-                Err(err) => {
-                    log_dev(is_dev, format!("Discord RPC connection failed: {err}"));
-                    next_retry = Instant::now() + Duration::from_secs(10);
-                }
+            enabled = false;
+        } else {
+            if !enabled {
+                enabled = true;
+                next_retry = Instant::now();
             }
-        }
 
-        // Send pending activity if connected. Also refresh periodically so a
-        // Discord restart is detected even when the activity did not change.
-        if let (Some(client), Some(payload)) = (&ipc, &desired) {
-            let changed = last_sent.as_deref() != Some(payload.as_str());
-            if changed || last_send_time.elapsed() >= Duration::from_secs(30) {
-                if changed {
-                    rpc_call_count += 1;
+            // Connection management
+            if let Some(client) = &ipc {
+                if !client.is_connected() {
+                    log_dev(is_dev, "Discord RPC Disconnected - retrying...");
+                    ipc = None;
+                    last_sent = None;
+                    next_retry = now + Duration::from_secs(10);
                 }
-                match client.send_command(Some(
-                    serde_json::from_str::<Value>(payload).unwrap_or(Value::Null),
-                )) {
-                    Ok(()) => {
-                        last_sent = Some(payload.clone());
-                        last_send_time = Instant::now();
+            }
+            if ipc.is_none() && now >= next_retry {
+                match DiscordIpc::connect(&client_id) {
+                    Ok(client) => {
+                        log_dev(is_dev, "Discord RPC Connected");
+                        ipc = Some(client);
+                        last_sent = None;
                     }
                     Err(err) => {
-                        rpc_error_count += 1;
-                        log_dev(
-                            is_dev,
-                            format!("setActivity REJECTED #{rpc_error_count}: {err}"),
-                        );
+                        log_dev(is_dev, format!("Discord RPC connection failed: {err}"));
+                        next_retry = Instant::now() + Duration::from_secs(10);
+                    }
+                }
+            }
+
+            // Send pending activity if connected. Also refresh periodically so a
+            // Discord restart is detected even when the activity did not change.
+            if let (Some(client), Some(payload)) = (&ipc, &desired) {
+                let changed = last_sent.as_deref() != Some(payload.as_str());
+                if changed || last_send_time.elapsed() >= Duration::from_secs(30) {
+                    if changed {
+                        rpc_call_count += 1;
+                    }
+                    match client.send_command(Some(
+                        serde_json::from_str::<Value>(payload).unwrap_or(Value::Null),
+                    )) {
+                        Ok(()) => {
+                            last_sent = Some(payload.clone());
+                            last_send_time = Instant::now();
+                        }
+                        Err(err) => {
+                            rpc_error_count += 1;
+                            log_dev(
+                                is_dev,
+                                format!("setActivity REJECTED #{rpc_error_count}: {err}"),
+                            );
+                        }
                     }
                 }
             }
@@ -715,39 +748,21 @@ fn discord_worker_loop(
                 break;
             }
             Ok(DiscordCommand::SetMusic(data)) => {
-                let (show_music, show_ad, options) = {
-                    let cfg = config.lock().unwrap_or_else(|e| e.into_inner());
-                    (
-                        cfg.show_music_button,
-                        cfg.show_ad_button,
-                        PresenceOptions {
-                            hide_paused: cfg.discord_hide_paused,
-                            show_progress: cfg.discord_show_progress,
-                            music_button_paused: cfg.discord_music_button_paused,
-                        },
-                    )
-                };
+                let (cfg_enabled, show_music, show_ad, options) = read_presence_settings(&config);
                 presence.set_options(options);
                 if let Some(activity) = presence.handle_music(data, show_music, show_ad, is_dev) {
-                    desired = Some(activity.to_string());
+                    if cfg_enabled {
+                        desired = Some(activity.to_string());
+                    }
                 }
             }
             Ok(DiscordCommand::Refresh) => {
-                let (show_music, show_ad, options) = {
-                    let cfg = config.lock().unwrap_or_else(|e| e.into_inner());
-                    (
-                        cfg.show_music_button,
-                        cfg.show_ad_button,
-                        PresenceOptions {
-                            hide_paused: cfg.discord_hide_paused,
-                            show_progress: cfg.discord_show_progress,
-                            music_button_paused: cfg.discord_music_button_paused,
-                        },
-                    )
-                };
+                let (cfg_enabled, show_music, show_ad, options) = read_presence_settings(&config);
                 presence.set_options(options);
                 if let Some(activity) = presence.rebuild_current(show_music, show_ad) {
-                    desired = Some(activity.to_string());
+                    if cfg_enabled {
+                        desired = Some(activity.to_string());
+                    }
                 }
             }
             Err(RecvTimeoutError::Timeout) => {}
