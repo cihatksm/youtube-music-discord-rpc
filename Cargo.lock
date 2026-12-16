@@ -3667,7 +3667,7 @@ dependencies = [
 
 [[package]]
 name = "ytmusic-discord-rpc"
-version = "1.0.9"
+version = "1.0.10"
 dependencies = [
  "arboard",
  "base64",

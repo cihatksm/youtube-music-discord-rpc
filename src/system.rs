@@ -2,6 +2,110 @@ pub const APP_AUMID: &str = "com.cihatksm.youtube-music-discord-rpc";
 const APP_DISPLAY_NAME: &str = "Youtube Music";
 const RUN_VALUE_NAME: &str = "Youtube Music";
 const LEGACY_RUN_VALUE_NAME: &str = "YouTube Music Discord RPC";
+const SINGLE_INSTANCE_MUTEX: &str = "Local\\com.cihatksm.youtube-music-discord-rpc-single-instance";
+
+pub struct SingleInstanceGuard {
+    #[cfg(windows)]
+    handle: Option<windows::Win32::Foundation::HANDLE>,
+}
+
+impl Drop for SingleInstanceGuard {
+    fn drop(&mut self) {
+        #[cfg(windows)]
+        if let Some(handle) = self.handle.take() {
+            use windows::Win32::Foundation::CloseHandle;
+            unsafe {
+                let _ = CloseHandle(handle);
+            }
+        }
+    }
+}
+
+pub fn show_warning_dialog(title: &str, message: &str) {
+    #[cfg(windows)]
+    {
+        use windows::Win32::UI::WindowsAndMessaging::{
+            FindWindowW, HWND_TOPMOST, MB_ICONWARNING, MB_OK, MB_SETFOREGROUND, MB_TOPMOST,
+            MessageBoxW, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SetForegroundWindow, SetWindowPos,
+        };
+        use windows::core::PCWSTR;
+
+        let title: Vec<u16> = title.encode_utf16().chain(std::iter::once(0)).collect();
+        let message: Vec<u16> = message.encode_utf16().chain(std::iter::once(0)).collect();
+        let dialog_title: Vec<u16> = title.clone();
+        std::thread::spawn(move || {
+            let class: Vec<u16> = "#32770\0".encode_utf16().collect();
+            for _ in 0..50 {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                unsafe {
+                    if let Ok(hwnd) =
+                        FindWindowW(PCWSTR(class.as_ptr()), PCWSTR(dialog_title.as_ptr()))
+                    {
+                        let _ = SetWindowPos(
+                            hwnd,
+                            Some(HWND_TOPMOST),
+                            0,
+                            0,
+                            0,
+                            0,
+                            SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW,
+                        );
+                        let _ = SetForegroundWindow(hwnd);
+                        break;
+                    }
+                }
+            }
+        });
+        unsafe {
+            MessageBoxW(
+                None,
+                PCWSTR(message.as_ptr()),
+                PCWSTR(title.as_ptr()),
+                MB_OK | MB_ICONWARNING | MB_SETFOREGROUND | MB_TOPMOST,
+            );
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = rfd::MessageDialog::new()
+            .set_level(rfd::MessageLevel::Warning)
+            .set_title(title)
+            .set_description(message)
+            .set_buttons(rfd::MessageButtons::Ok)
+            .show();
+    }
+}
+
+pub fn acquire_single_instance() -> Option<SingleInstanceGuard> {
+    #[cfg(windows)]
+    {
+        use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError};
+        use windows::Win32::System::Threading::CreateMutexW;
+        use windows::core::PCWSTR;
+
+        let name: Vec<u16> = SINGLE_INSTANCE_MUTEX
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect();
+        unsafe {
+            let handle = match CreateMutexW(None, false, PCWSTR(name.as_ptr())) {
+                Ok(handle) => handle,
+                Err(_) => return Some(SingleInstanceGuard { handle: None }),
+            };
+            if GetLastError() == ERROR_ALREADY_EXISTS {
+                let _ = CloseHandle(handle);
+                return None;
+            }
+            Some(SingleInstanceGuard {
+                handle: Some(handle),
+            })
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        Some(SingleInstanceGuard {})
+    }
+}
 
 #[cfg(windows)]
 fn hidden_command(program: &str) -> std::process::Command {

@@ -69,6 +69,13 @@ pub fn tr(lang: &str, key: &str) -> &'static str {
         (false, "tray_tooltip") => "Youtube Music - Running",
         (true, "tray_tooltip") => "Youtube Music - Çalışıyor",
 
+        (false, "single_instance_message") => {
+            "Youtube Music is already running.\n\nCheck the system tray to open the existing window."
+        }
+        (true, "single_instance_message") => {
+            "Youtube Music zaten çalışıyor.\n\nMevcut pencereyi açmak için sistem tepsisini kontrol edin."
+        }
+
         (false, "dialog_playing_title") => "Youtube Music Playing",
         (true, "dialog_playing_title") => "Youtube Music Çalıyor",
 

@@ -1746,6 +1746,13 @@ fn update_button_setting(state: &mut AppState, which: &str) {
 }
 
 fn main() {
+    let Some(_instance_guard) = system::acquire_single_instance() else {
+        let warning_cfg = current_config(&load_config());
+        let lang = config_language(&warning_cfg);
+        system::show_warning_dialog("Youtube Music", i18n::tr(lang, "single_instance_message"));
+        return;
+    };
+
     let is_dev = is_dev_mode();
 
     let config = load_config();
