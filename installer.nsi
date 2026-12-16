@@ -2,7 +2,7 @@ Unicode true
 !include "MUI2.nsh"
 
 !define APP_NAME "YouTube Music Discord RPC"
-!define APP_VERSION "1.0.2"
+!define APP_VERSION "1.0.3"
 !define APP_PUBLISHER "cihatksm"
 !define APP_URL "https://cihatksm.com"
 !define APP_EXE "ytmusic-discord-rpc.exe"
@@ -23,7 +23,7 @@ SetCompressor /SOLID lzma
 ManifestDPIAware true
 ManifestSupportedOS all
 
-VIProductVersion "1.0.2.0"
+VIProductVersion "1.0.3.0"
 VIAddVersionKey "ProductName" "${APP_NAME}"
 VIAddVersionKey "ProductVersion" "${APP_VERSION}"
 VIAddVersionKey "FileVersion" "${APP_VERSION}"
@@ -49,6 +49,8 @@ VIAddVersionKey "LegalCopyright" "Copyright (c) ${APP_PUBLISHER}"
 
 Section "Application Files" SEC_MAIN
   SetShellVarContext current
+  nsExec::ExecToLog 'taskkill /IM "${APP_EXE}" /F'
+  Sleep 700
   SetOutPath "$INSTDIR"
   SetOverwrite on
   File "${APP_ROOT}\out\${APP_EXE}"
@@ -78,6 +80,10 @@ Section "Application Files" SEC_MAIN
   WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
+
+  IfSilent 0 update_done
+  Exec '"$INSTDIR\${APP_EXE}"'
+  update_done:
 SectionEnd
 
 Section "Uninstall"
