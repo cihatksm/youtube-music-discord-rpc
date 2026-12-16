@@ -68,7 +68,19 @@ pub enum UserEvent {
     Titlebar(String),
     Widget(String),
     Settings(SettingsMessage),
-    UpdateChecked(Option<updates::UpdateInfo>),
+    UpdateCheckResult {
+        manual: bool,
+        result: Result<Option<updates::UpdateInfo>, String>,
+    },
+    UpdateDownloaded(PathBuf),
+    UpdateDownloadFailed(String),
+}
+
+#[derive(Debug, Clone)]
+struct UpdateUiState {
+    info: updates::UpdateInfo,
+    stage: String,
+    error: Option<String>,
 }
 
 struct TrayState {
@@ -102,6 +114,7 @@ struct AppState {
     thumbar: Option<thumbbar::ThumbarController>,
     settings_open: bool,
     is_quitting: bool,
+    update_ui: Option<UpdateUiState>,
 }
 
 fn asset_path(name: &str) -> Option<PathBuf> {
@@ -276,6 +289,7 @@ fn settings_payload(config: &Config) -> serde_json::Value {
         "showAdButton": config.show_ad_button,
         "widgetVisible": config.widget_visible,
         "widgetAlwaysOnTop": config.widget_always_on_top,
+        "version": env!("CARGO_PKG_VERSION"),
     })
 }
 
@@ -286,6 +300,47 @@ fn sync_settings_page(state: &AppState) {
         let script = format!("window.applySettings && window.applySettings({json});");
         let _ = state.settings.evaluate_script(&script);
     }
+}
+
+fn sync_update_overlay(state: &AppState) {
+    let Some(ui) = &state.update_ui else {
+        return;
+    };
+    let payload = serde_json::json!({
+        "currentVersion": env!("CARGO_PKG_VERSION"),
+        "newVersion": ui.info.new_version,
+        "stage": ui.stage,
+        "error": ui.error,
+    });
+    if let Ok(json) = serde_json::to_string(&payload) {
+        let script = format!("window.showUpdateOverlay && window.showUpdateOverlay({json});");
+        let _ = state.settings.evaluate_script(&script);
+    }
+}
+
+fn start_update_download(
+    state: &mut AppState,
+    info: updates::UpdateInfo,
+    proxy: &EventLoopProxy<UserEvent>,
+) {
+    state.update_ui = Some(UpdateUiState {
+        info: info.clone(),
+        stage: "downloading".to_string(),
+        error: None,
+    });
+    show_main_window(state);
+    open_settings(state);
+    sync_update_overlay(state);
+
+    let update_proxy = proxy.clone();
+    thread::spawn(move || match updates::download_update(&info) {
+        Ok(path) => {
+            let _ = update_proxy.send_event(UserEvent::UpdateDownloaded(path));
+        }
+        Err(err) => {
+            let _ = update_proxy.send_event(UserEvent::UpdateDownloadFailed(err));
+        }
+    });
 }
 
 fn sync_titlebar_language(state: &AppState) {
@@ -396,22 +451,57 @@ fn open_settings(state: &mut AppState) {
     let _ = state.settings.set_bounds(settings_rect);
     let _ = state.settings.set_visible(true);
     sync_settings_page(state);
+    sync_update_overlay(state);
     let _ = state.settings.focus();
 }
 
 fn close_settings(state: &mut AppState) {
+    if state.update_ui.is_some() {
+        return;
+    }
     state.settings_open = false;
     let _ = state.settings.set_visible(false);
     let _ = state.webview.focus();
 }
 
-fn handle_settings_message(state: &mut AppState, message: SettingsMessage) {
+fn handle_settings_message(
+    state: &mut AppState,
+    message: SettingsMessage,
+    proxy: &EventLoopProxy<UserEvent>,
+) {
     match message.action.as_str() {
-        "settings_ready" => sync_settings_page(state),
+        "settings_ready" => {
+            sync_settings_page(state);
+            sync_update_overlay(state);
+        }
         "close_settings" => close_settings(state),
         "settings" => apply_settings_message(state, &message),
+        "check_updates" => {
+            if state.update_ui.is_some() {
+                sync_update_overlay(state);
+                return;
+            }
+            let check_proxy = proxy.clone();
+            thread::spawn(move || {
+                let result = updates::check_for_update();
+                let _ = check_proxy.send_event(UserEvent::UpdateCheckResult {
+                    manual: true,
+                    result,
+                });
+            });
+        }
+        "retry_update" => {
+            if let Some(info) = state.update_ui.as_ref().map(|ui| ui.info.clone()) {
+                start_update_download(state, info, proxy);
+            }
+        }
         _ => {}
     }
+}
+
+fn set_settings_update_status(state: &AppState, status: &str) {
+    let script = format!("window.setUpdateStatus && window.setUpdateStatus(\"{status}\");");
+    let _ = state.settings.evaluate_script(&script);
 }
 
 fn apply_settings_message(state: &mut AppState, message: &SettingsMessage) {
@@ -483,6 +573,9 @@ fn show_main_window(state: &mut AppState) {
     state.window.set_visible(true);
     state.window.set_minimized(false);
     state.window.set_focus();
+    if state.update_ui.is_some() && !state.settings_open {
+        open_settings(state);
+    }
     if state.settings_open {
         let _ = state.settings.focus();
     } else {
@@ -505,6 +598,11 @@ fn quit_app(state: &mut AppState, control_flow: &mut ControlFlow) {
 }
 
 fn handle_exit_request(state: &mut AppState, control_flow: &mut ControlFlow) {
+    if state.update_ui.is_some() {
+        show_main_window(state);
+        sync_update_overlay(state);
+        return;
+    }
     let cfg = current_config(&state.config);
     let lang = config_language(&cfg);
     let playing = state
@@ -540,6 +638,11 @@ fn handle_exit_request(state: &mut AppState, control_flow: &mut ControlFlow) {
 }
 
 fn handle_close_action(state: &mut AppState, control_flow: &mut ControlFlow) {
+    if state.update_ui.is_some() {
+        show_main_window(state);
+        sync_update_overlay(state);
+        return;
+    }
     if state.is_quitting {
         quit_app(state, control_flow);
         return;
@@ -562,6 +665,10 @@ fn handle_close_action(state: &mut AppState, control_flow: &mut ControlFlow) {
 }
 
 fn handle_minimize_action(state: &mut AppState) {
+    if state.update_ui.is_some() {
+        show_main_window(state);
+        return;
+    }
     let cfg = current_config(&state.config);
     match cfg.minimize_action.as_str() {
         "tray" if state.tray.is_some() => state.window.set_visible(false),
@@ -996,8 +1103,11 @@ fn main() {
     {
         let update_proxy = proxy.clone();
         thread::spawn(move || {
-            let info = updates::check_for_update();
-            let _ = update_proxy.send_event(UserEvent::UpdateChecked(info));
+            let result = updates::check_for_update();
+            let _ = update_proxy.send_event(UserEvent::UpdateCheckResult {
+                manual: false,
+                result,
+            });
         });
     }
 
@@ -1023,6 +1133,7 @@ fn main() {
         thumbar,
         settings_open: false,
         is_quitting: false,
+        update_ui: None,
     };
 
     event_loop.run(move |event, _target, control_flow| {
@@ -1127,13 +1238,47 @@ fn main() {
                     handle_widget_action(&mut state, &action);
                 }
                 UserEvent::Settings(message) => {
-                    handle_settings_message(&mut state, message);
+                    handle_settings_message(&mut state, message, &proxy);
                 }
-                UserEvent::UpdateChecked(Some(info)) => {
-                    let lang = config_language(&current_config(&state.config));
-                    updates::show_update_dialog(&info, lang);
+                UserEvent::UpdateCheckResult { manual, result } => match result {
+                    Ok(Some(info)) => {
+                        start_update_download(&mut state, info, &proxy);
+                    }
+                    Ok(None) => {
+                        if manual {
+                            set_settings_update_status(&state, "latest");
+                        }
+                    }
+                    Err(_) => {
+                        if manual {
+                            set_settings_update_status(&state, "error");
+                        }
+                    }
+                },
+                UserEvent::UpdateDownloaded(path) => {
+                    if let Some(ui) = state.update_ui.as_mut() {
+                        ui.stage = "installing".to_string();
+                        ui.error = None;
+                    }
+                    sync_update_overlay(&state);
+                    match updates::launch_installer(&path) {
+                        Ok(()) => quit_app(&mut state, control_flow),
+                        Err(err) => {
+                            if let Some(ui) = state.update_ui.as_mut() {
+                                ui.stage = "error".to_string();
+                                ui.error = Some(err);
+                            }
+                            sync_update_overlay(&state);
+                        }
+                    }
                 }
-                UserEvent::UpdateChecked(None) => {}
+                UserEvent::UpdateDownloadFailed(err) => {
+                    if let Some(ui) = state.update_ui.as_mut() {
+                        ui.stage = "error".to_string();
+                        ui.error = Some(err);
+                    }
+                    sync_update_overlay(&state);
+                }
             },
             _ => {}
         }

@@ -1,10 +1,10 @@
 use serde_json::Value;
 use std::cmp::Ordering;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 const GITHUB_REPOSITORY: &str = "cihatksm/youtube-music-discord-rpc";
 const GITLAB_PROJECT_ENCODED: &str = "cihatksm%2Fyoutube-music-discord-rpc";
-const APP_LONGNAME: &str = "Youtube Music Discord RPC";
 const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -61,13 +61,16 @@ fn agent() -> ureq::Agent {
     ureq::Agent::new_with_config(config)
 }
 
-fn get_text(agent: &ureq::Agent, url: &str, headers: &[(&str, &str)]) -> Option<String> {
+fn get_text(agent: &ureq::Agent, url: &str, headers: &[(&str, &str)]) -> Result<String, String> {
     let mut request = agent.get(url);
     for (name, value) in headers {
         request = request.header(*name, *value);
     }
-    let mut response = request.call().ok()?;
-    response.body_mut().read_to_string().ok()
+    let mut response = request.call().map_err(|err| err.to_string())?;
+    response
+        .body_mut()
+        .read_to_string()
+        .map_err(|err| err.to_string())
 }
 
 fn parse_github_release(text: &str) -> Option<UpdateInfo> {
@@ -153,7 +156,7 @@ fn parse_gitlab_releases(text: &str) -> Option<UpdateInfo> {
     best.map(|(_, info)| info)
 }
 
-fn github_latest(agent: &ureq::Agent) -> Option<UpdateInfo> {
+fn github_latest(agent: &ureq::Agent) -> Result<Option<UpdateInfo>, String> {
     let url = format!("https://api.github.com/repos/{GITHUB_REPOSITORY}/releases/latest");
     let text = get_text(
         agent,
@@ -163,51 +166,94 @@ fn github_latest(agent: &ureq::Agent) -> Option<UpdateInfo> {
             ("Accept", "application/vnd.github+json"),
         ],
     )?;
-    parse_github_release(&text)
+    Ok(parse_github_release(&text))
 }
 
-fn gitlab_latest(agent: &ureq::Agent) -> Option<UpdateInfo> {
+fn gitlab_latest(agent: &ureq::Agent) -> Result<Option<UpdateInfo>, String> {
     let url = format!(
         "https://gitlab.com/api/v4/projects/{GITLAB_PROJECT_ENCODED}/releases?order_by=released_at&sort=desc&per_page=10"
     );
     let text = get_text(agent, &url, &[("Accept", "application/json")])?;
-    parse_gitlab_releases(&text)
+    Ok(parse_gitlab_releases(&text))
 }
 
-pub fn check_for_update() -> Option<UpdateInfo> {
+pub fn check_for_update() -> Result<Option<UpdateInfo>, String> {
     let agent = agent();
+    let results = [github_latest(&agent), gitlab_latest(&agent)];
+    let mut any_success = false;
     let mut best: Option<UpdateInfo> = None;
-    for candidate in [github_latest(&agent), gitlab_latest(&agent)]
-        .into_iter()
-        .flatten()
-    {
-        let is_better = best
-            .as_ref()
-            .map(|current| is_newer(&candidate.new_version, &current.new_version))
-            .unwrap_or(true);
-        if is_better {
-            best = Some(candidate);
+
+    for result in results {
+        if let Ok(candidate) = result {
+            any_success = true;
+            if let Some(candidate) = candidate {
+                let is_better = best
+                    .as_ref()
+                    .map(|current| is_newer(&candidate.new_version, &current.new_version))
+                    .unwrap_or(true);
+                if is_better {
+                    best = Some(candidate);
+                }
+            }
         }
     }
-    best
+
+    if !any_success {
+        return Err("Update servers could not be reached".to_string());
+    }
+    Ok(best)
 }
 
-pub fn show_update_dialog(info: &UpdateInfo, lang: &str) {
-    let result = rfd::MessageDialog::new()
-        .set_level(rfd::MessageLevel::Info)
-        .set_title(APP_LONGNAME)
-        .set_description(format!(
-            "{}\n\n{}: {CURRENT_VERSION}\n{}: {}",
-            crate::i18n::tr(lang, "update_message"),
-            crate::i18n::tr(lang, "update_current"),
-            crate::i18n::tr(lang, "update_new"),
-            info.new_version
-        ))
-        .set_buttons(rfd::MessageButtons::YesNo)
-        .show();
+pub fn download_update(info: &UpdateInfo) -> Result<PathBuf, String> {
+    let agent = agent();
+    let mut response = agent
+        .get(&info.url)
+        .header("User-Agent", "ytmusic-discord-rpc")
+        .call()
+        .map_err(|err| err.to_string())?;
+    let bytes = response
+        .body_mut()
+        .read_to_vec()
+        .map_err(|err| err.to_string())?;
 
-    if matches!(result, rfd::MessageDialogResult::Yes) {
-        let _ = open::that(&info.url);
+    if bytes.len() < 2 || &bytes[0..2] != b"MZ" {
+        return Err("Downloaded file is not a valid installer".to_string());
+    }
+
+    let safe_version: String = info
+        .new_version
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let path = std::env::temp_dir().join(format!(
+        "Youtube Music Discord RPC-v{safe_version}-Setup.exe"
+    ));
+    std::fs::write(&path, &bytes).map_err(|err| err.to_string())?;
+    Ok(path)
+}
+
+pub fn launch_installer(path: &Path) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        std::process::Command::new(path)
+            .arg("/S")
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map(|_| ())
+            .map_err(|err| err.to_string())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = path;
+        Err("Automatic installation is only supported on Windows".to_string())
     }
 }
 
