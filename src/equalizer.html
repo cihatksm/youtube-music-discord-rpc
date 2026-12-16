@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Equalizer</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: #090909;
+    color: #e8e8e8;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+  }
+  body { overflow-y: auto; background: #090909; }
+  ::-webkit-scrollbar { width: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.24); background-clip: padding-box; border: 2px solid transparent; }
+  .page {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 30px 28px 46px;
+  }
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 26px;
+  }
+  .title-wrap { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .icon-badge {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: #141414;
+    border: 1px solid #262626;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #bdbdbd;
+    flex: 0 0 auto;
+  }
+  .icon-badge svg { width: 20px; height: 20px; }
+  h1 { margin: 0; font-size: 21px; font-weight: 600; letter-spacing: 0.1px; }
+  .subtitle { margin: 4px 0 0; color: #858585; font-size: 12.5px; }
+  .close-btn {
+    appearance: none;
+    border: 1px solid #262626;
+    background: #141414;
+    color: #c4c4c4;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    flex: 0 0 auto;
+  }
+  .close-btn:hover { background: #242424; border-color: #3a3a3a; color: #fff; }
+  .close-btn svg { width: 16px; height: 16px; }
+  .content { display: flex; flex-direction: column; gap: 14px; }
+  .card {
+    background: #111111;
+    border: 1px solid #222222;
+    border-radius: 12px;
+    padding: 20px 22px;
+  }
+  .card-head { margin-bottom: 16px; }
+  .card-head-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .card-head-row .card-head { margin-bottom: 0; }
+  .card-head h2 {
+    margin: 0 0 4px;
+    font-size: 15px;
+    font-weight: 600;
+    color: #ededed;
+  }
+  .card-head p { margin: 0; color: #808080; font-size: 12.5px; line-height: 1.45; }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 4px 0;
+  }
+  .row-label { min-width: 0; }
+  .row-title { font-size: 13.5px; font-weight: 550; color: #e6e6e6; }
+  .hint { margin-top: 3px; font-size: 12px; color: #7a7a7a; line-height: 1.4; }
+  .switch { position: relative; width: 44px; height: 24px; flex: 0 0 auto; cursor: pointer; }
+  .switch input { position: absolute; opacity: 0; pointer-events: none; }
+  .slider {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: #242424;
+    border: 1px solid #333333;
+    transition: background 0.18s ease, border-color 0.18s ease;
+  }
+  .slider::after {
+    content: "";
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    top: 2px;
+    left: 2px;
+    border-radius: 50%;
+    background: #a3a3a3;
+    transition: transform 0.18s ease, background 0.18s ease;
+  }
+  .switch input:checked + .slider { background: #d9d9d9; border-color: #e5e5e5; }
+  .switch input:checked + .slider::after { transform: translateX(20px); background: #111111; }
+  .switch input:focus-visible + .slider { outline: 2px solid #8a8a8a; outline-offset: 2px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 13px;
+    border-radius: 8px;
+    border: 1px solid #2a2a2a;
+    background: transparent;
+    color: #a3a3a3;
+    font-family: inherit;
+    font-size: 12.5px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    white-space: nowrap;
+  }
+  .chip:hover { background: #191919; color: #dcdcdc; }
+  .chip.active { background: #1a1a1a; border-color: #5a5a5a; color: #ffffff; }
+  .chip:focus-visible { outline: 2px solid #8a8a8a; outline-offset: 2px; }
+  .mini-btn {
+    appearance: none;
+    border: 1px solid #2f2f2f;
+    background: #161616;
+    color: #d0d0d0;
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 550;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+  .mini-btn:hover { background: #222222; border-color: #454545; color: #ffffff; }
+  .mini-btn:focus-visible { outline: 2px solid #8a8a8a; outline-offset: 2px; }
+  .bands { display: flex; flex-direction: column; }
+  .band-row {
+    display: grid;
+    grid-template-columns: 150px minmax(120px, 1fr) 64px;
+    align-items: center;
+    gap: 18px;
+    padding: 13px 0;
+    border-top: 1px solid #1b1b1b;
+  }
+  .band-row:first-child { border-top: none; padding-top: 2px; }
+  .band-row:last-child { padding-bottom: 2px; }
+  .band-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .band-name { font-size: 13px; font-weight: 550; color: #e6e6e6; }
+  .band-freq { font-size: 11.5px; color: #757575; }
+  .band-value {
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    color: #bdbdbd;
+    text-align: right;
+    white-space: nowrap;
+  }
+  input[type="range"].eq-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #1d1d1d 0%, #1d1d1d 49%, #4a4a4a 49%, #4a4a4a 51%, #1d1d1d 51%, #1d1d1d 100%);
+    outline: none;
+    cursor: pointer;
+  }
+  input[type="range"].eq-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #e8e8e8;
+    border: 2px solid #111111;
+    box-shadow: 0 0 0 1px #5a5a5a;
+    cursor: pointer;
+    transition: background 0.15s ease, box-shadow 0.15s ease;
+  }
+  input[type="range"].eq-slider:hover::-webkit-slider-thumb { background: #ffffff; }
+  input[type="range"].eq-slider:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px #9a9a9a; }
+  .footer-note {
+    margin: 4px 2px 0;
+    color: #757575;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .footer-note::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #8a8a8a;
+  }
+  @media (max-width: 640px) {
+    .page { padding: 22px 16px 36px; }
+    .band-row { grid-template-columns: 110px minmax(80px, 1fr) 54px; gap: 12px; }
+  }
+</style>
+</head>
+<body>
+  <div class="page">
+    <header class="header">
+      <div class="title-wrap">
+        <div class="icon-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>
+          </svg>
+        </div>
+        <div>
+          <h1 id="pageTitle">Equalizer</h1>
+          <p class="subtitle" id="pageSubtitle">Adjust bass, mids and treble for YouTube Music playback</p>
+        </div>
+      </div>
+      <button class="close-btn" id="closeBtn" title="Close" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+
+    <main class="content">
+      <section class="card">
+        <div class="row">
+          <div class="row-label">
+            <div class="row-title" id="enableLabel">Enable equalizer</div>
+            <div class="hint" id="enableHint">Apply the equalizer settings to YouTube Music playback.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="eqEnabled">
+            <span class="slider"></span>
+          </label>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 id="presetsTitle">Presets</h2>
+          <p id="presetsDesc">Choose a ready-made sound profile or craft your own with the bands below.</p>
+        </div>
+        <div class="presets" id="presets">
+          <button class="chip" type="button" data-preset="flat" id="presetFlat">Flat</button>
+          <button class="chip" type="button" data-preset="bass" id="presetBass">Bass Boost</button>
+          <button class="chip" type="button" data-preset="vocal" id="presetVocal">Vocal</button>
+          <button class="chip" type="button" data-preset="pop" id="presetPop">Pop</button>
+          <button class="chip" type="button" data-preset="rock" id="presetRock">Rock</button>
+          <button class="chip" type="button" data-preset="treble" id="presetTreble">Treble</button>
+          <button class="chip" type="button" data-preset="custom" id="presetCustom">Custom</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head-row">
+          <div class="card-head">
+            <h2 id="bandsTitle">Bands</h2>
+            <p id="bandsDesc">Boost or cut each frequency between -12 dB and +12 dB.</p>
+          </div>
+          <button class="mini-btn" type="button" id="resetBtn">Reset</button>
+        </div>
+        <div class="bands">
+          <div class="band-row">
+            <div class="band-info"><span class="band-name" id="bandBass">Bass</span><span class="band-freq">60 Hz</span></div>
+            <input class="eq-slider" type="range" min="-12" max="12" step="1" value="0" data-band="0" id="band0" aria-label="Bass 60 Hz">
+            <span class="band-value" id="bandValue0">0 dB</span>
+          </div>
+          <div class="band-row">
+            <div class="band-info"><span class="band-name" id="bandLowMid">Low Mid</span><span class="band-freq">230 Hz</span></div>
+            <input class="eq-slider" type="range" min="-12" max="12" step="1" value="0" data-band="1" id="band1" aria-label="Low Mid 230 Hz">
+            <span class="band-value" id="bandValue1">0 dB</span>
+          </div>
+          <div class="band-row">
+            <div class="band-info"><span class="band-name" id="bandMid">Mid</span><span class="band-freq">910 Hz</span></div>
+            <input class="eq-slider" type="range" min="-12" max="12" step="1" value="0" data-band="2" id="band2" aria-label="Mid 910 Hz">
+            <span class="band-value" id="bandValue2">0 dB</span>
+          </div>
+          <div class="band-row">
+            <div class="band-info"><span class="band-name" id="bandHighMid">High Mid</span><span class="band-freq">3.6 kHz</span></div>
+            <input class="eq-slider" type="range" min="-12" max="12" step="1" value="0" data-band="3" id="band3" aria-label="High Mid 3.6 kHz">
+            <span class="band-value" id="bandValue3">0 dB</span>
+          </div>
+          <div class="band-row">
+            <div class="band-info"><span class="band-name" id="bandTreble">Treble</span><span class="band-freq">14 kHz</span></div>
+            <input class="eq-slider" type="range" min="-12" max="12" step="1" value="0" data-band="4" id="band4" aria-label="Treble 14 kHz">
+            <span class="band-value" id="bandValue4">0 dB</span>
+          </div>
+        </div>
+      </section>
+
+      <p class="footer-note" id="footerNote">Changes are saved automatically and applied instantly.</p>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const STRINGS = {
+        en: {
+          title: 'Equalizer',
+          subtitle: 'Adjust bass, mids and treble for YouTube Music playback',
+          closeTitle: 'Close',
+          enableLabel: 'Enable equalizer',
+          enableHint: 'Apply the equalizer settings to YouTube Music playback.',
+          presetsTitle: 'Presets',
+          presetsDesc: 'Choose a ready-made sound profile or craft your own with the bands below.',
+          flat: 'Flat',
+          bass: 'Bass Boost',
+          vocal: 'Vocal',
+          pop: 'Pop',
+          rock: 'Rock',
+          treble: 'Treble',
+          custom: 'Custom',
+          bandsTitle: 'Bands',
+          bandsDesc: 'Boost or cut each frequency between -12 dB and +12 dB.',
+          reset: 'Reset',
+          bandBass: 'Bass',
+          bandLowMid: 'Low Mid',
+          bandMid: 'Mid',
+          bandHighMid: 'High Mid',
+          bandTreble: 'Treble',
+          footerNote: 'Changes are saved automatically and applied instantly.'
+        },
+        tr: {
+          title: 'Ekolayzer',
+          subtitle: 'YouTube Music çalımı için bas, orta ve tiz sesleri ayarlayın',
+          closeTitle: 'Kapat',
+          enableLabel: 'Ekolayzeri etkinleştir',
+          enableHint: 'Ekolayzer ayarlarını YouTube Music çalımına uygular.',
+          presetsTitle: 'Hazır profiller',
+          presetsDesc: 'Hazır bir ses profili seçin veya aşağıdaki bantlarla kendiniz oluşturun.',
+          flat: 'Düz',
+          bass: 'Bas Güçlendirme',
+          vocal: 'Vokal',
+          pop: 'Pop',
+          rock: 'Rock',
+          treble: 'Tiz',
+          custom: 'Özel',
+          bandsTitle: 'Bantlar',
+          bandsDesc: 'Her frekansı -12 dB ile +12 dB arasında artırın veya azaltın.',
+          reset: 'Sıfırla',
+          bandBass: 'Bas',
+          bandLowMid: 'Alt Orta',
+          bandMid: 'Orta',
+          bandHighMid: 'Üst Orta',
+          bandTreble: 'Tiz',
+          footerNote: 'Değişiklikler otomatik kaydedilir ve anında uygulanır.'
+        }
+      };
+
+      const PRESETS = {
+        flat: [0, 0, 0, 0, 0],
+        bass: [7, 4, 1, 0, -2],
+        vocal: [-2, 0, 4, 3, 0],
+        pop: [3, 2, 0, 2, 3],
+        rock: [5, 2, -1, 3, 5],
+        treble: [-2, -1, 0, 4, 7]
+      };
+
+      const els = {
+        pageTitle: document.getElementById('pageTitle'),
+        pageSubtitle: document.getElementById('pageSubtitle'),
+        closeBtn: document.getElementById('closeBtn'),
+        enableLabel: document.getElementById('enableLabel'),
+        enableHint: document.getElementById('enableHint'),
+        eqEnabled: document.getElementById('eqEnabled'),
+        presetsTitle: document.getElementById('presetsTitle'),
+        presetsDesc: document.getElementById('presetsDesc'),
+        presetFlat: document.getElementById('presetFlat'),
+        presetBass: document.getElementById('presetBass'),
+        presetVocal: document.getElementById('presetVocal'),
+        presetPop: document.getElementById('presetPop'),
+        presetRock: document.getElementById('presetRock'),
+        presetTreble: document.getElementById('presetTreble'),
+        presetCustom: document.getElementById('presetCustom'),
+        bandsTitle: document.getElementById('bandsTitle'),
+        bandsDesc: document.getElementById('bandsDesc'),
+        resetBtn: document.getElementById('resetBtn'),
+        bandBass: document.getElementById('bandBass'),
+        bandLowMid: document.getElementById('bandLowMid'),
+        bandMid: document.getElementById('bandMid'),
+        bandHighMid: document.getElementById('bandHighMid'),
+        bandTreble: document.getElementById('bandTreble'),
+        footerNote: document.getElementById('footerNote'),
+        presets: document.getElementById('presets')
+      };
+
+      const sliders = [0, 1, 2, 3, 4].map((index) => document.getElementById('band' + index));
+      const bandValues = [0, 1, 2, 3, 4].map((index) => document.getElementById('bandValue' + index));
+
+      let language = 'en';
+      let state = { enabled: false, preset: 'flat', bands: [0, 0, 0, 0, 0] };
+      let postTimer = null;
+
+      function t() {
+        return STRINGS[language] || STRINGS.en;
+      }
+
+      function normalizeBands(input) {
+        const out = [0, 0, 0, 0, 0];
+        if (Array.isArray(input)) {
+          for (let i = 0; i < out.length; i++) {
+            const value = Number(input[i]);
+            out[i] = Number.isFinite(value) ? Math.max(-12, Math.min(12, value)) : 0;
+          }
+        }
+        return out;
+      }
+
+      function normalizeState(input) {
+        state.enabled = !!input.enabled;
+        state.preset = typeof input.preset === 'string' && input.preset ? input.preset : 'flat';
+        if (!PRESETS[state.preset] && state.preset !== 'custom') state.preset = 'flat';
+        state.bands = normalizeBands(input.bands);
+      }
+
+      function formatDb(value) {
+        const rounded = Math.round(Number(value) || 0);
+        return (rounded > 0 ? '+' : '') + rounded + ' dB';
+      }
+
+      function post(payload) {
+        try {
+          if (window.ipc && typeof window.ipc.postMessage === 'function') {
+            window.ipc.postMessage(JSON.stringify(payload));
+          }
+        } catch (e) {}
+      }
+
+      function postState() {
+        post({
+          action: 'equalizer',
+          equalizerEnabled: state.enabled,
+          equalizerPreset: state.preset,
+          equalizerBands: state.bands.slice()
+        });
+      }
+
+      function scheduleState() {
+        clearTimeout(postTimer);
+        postTimer = setTimeout(postState, 70);
+      }
+
+      function applyTranslations() {
+        const tr = t();
+        document.documentElement.lang = language;
+        document.title = tr.title;
+        els.pageTitle.textContent = tr.title;
+        els.pageSubtitle.textContent = tr.subtitle;
+        els.closeBtn.title = tr.closeTitle;
+        els.closeBtn.setAttribute('aria-label', tr.closeTitle);
+        els.enableLabel.textContent = tr.enableLabel;
+        els.enableHint.textContent = tr.enableHint;
+        els.presetsTitle.textContent = tr.presetsTitle;
+        els.presetsDesc.textContent = tr.presetsDesc;
+        els.presetFlat.textContent = tr.flat;
+        els.presetBass.textContent = tr.bass;
+        els.presetVocal.textContent = tr.vocal;
+        els.presetPop.textContent = tr.pop;
+        els.presetRock.textContent = tr.rock;
+        els.presetTreble.textContent = tr.treble;
+        els.presetCustom.textContent = tr.custom;
+        els.bandsTitle.textContent = tr.bandsTitle;
+        els.bandsDesc.textContent = tr.bandsDesc;
+        els.resetBtn.textContent = tr.reset;
+        els.bandBass.textContent = tr.bandBass;
+        els.bandLowMid.textContent = tr.bandLowMid;
+        els.bandMid.textContent = tr.bandMid;
+        els.bandHighMid.textContent = tr.bandHighMid;
+        els.bandTreble.textContent = tr.bandTreble;
+        els.footerNote.textContent = tr.footerNote;
+        sliders.forEach((slider, index) => {
+          slider.setAttribute('aria-label', [tr.bandBass, tr.bandLowMid, tr.bandMid, tr.bandHighMid, tr.bandTreble][index]);
+        });
+      }
+
+      function render() {
+        els.eqEnabled.checked = state.enabled;
+        sliders.forEach((slider, index) => {
+          const value = Number(state.bands[index]) || 0;
+          slider.value = String(value);
+          bandValues[index].textContent = formatDb(value);
+        });
+        els.presets.querySelectorAll('.chip').forEach((chip) => {
+          chip.classList.toggle('active', chip.getAttribute('data-preset') === state.preset);
+        });
+        applyTranslations();
+      }
+
+      window.applyEqualizerPage = function (incoming) {
+        if (!incoming) return;
+        if (incoming.language) {
+          language = incoming.language === 'tr' ? 'tr' : 'en';
+        }
+        normalizeState(incoming);
+        render();
+      };
+
+      window.setLanguage = function (lang) {
+        language = lang === 'tr' ? 'tr' : 'en';
+        applyTranslations();
+      };
+
+      els.eqEnabled.addEventListener('change', function () {
+        state.enabled = els.eqEnabled.checked;
+        render();
+        postState();
+      });
+
+      els.presets.addEventListener('click', function (event) {
+        const chip = event.target.closest('.chip');
+        if (!chip) return;
+        const preset = chip.getAttribute('data-preset');
+        if (!PRESETS[preset]) return;
+        state.preset = preset;
+        state.bands = PRESETS[preset].slice();
+        render();
+        postState();
+      });
+
+      sliders.forEach((slider, index) => {
+        slider.addEventListener('input', function () {
+          state.bands[index] = Number(slider.value) || 0;
+          state.preset = 'custom';
+          render();
+          scheduleState();
+        });
+      });
+
+      els.resetBtn.addEventListener('click', function () {
+        state.preset = 'flat';
+        state.bands = PRESETS.flat.slice();
+        render();
+        postState();
+      });
+
+      els.closeBtn.addEventListener('click', function () {
+        post({ action: 'close_equalizer' });
+      });
+
+      document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') {
+          post({ action: 'close_equalizer' });
+        }
+      });
+
+      render();
+      post({ action: 'equalizer_ready' });
+    })();
+  </script>
+</body>
+</html>

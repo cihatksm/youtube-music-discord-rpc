@@ -182,12 +182,14 @@
   button:hover { background: #1f1f1f; color: #ffffff; }
   button:active { background: #2a2a2a; }
   button svg { width: 16px; height: 16px; display: block; }
-  .settings-btn {
+  .settings-btn,
+  .equalizer-btn {
     width: 32px;
     height: 28px;
     margin-right: 4px;
   }
-  .widget-btn.active { background: #262626; color: #ffffff; }
+  .widget-btn.active,
+  .equalizer-btn.active { background: #262626; color: #ffffff; }
   .win button {
     width: 32px;
     height: 28px;
@@ -265,6 +267,12 @@
       </svg>
     </button>
 
+    <button id="equalizer" class="equalizer-btn" title="Equalizer" aria-label="Equalizer">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>
+      </svg>
+    </button>
+
     <button id="settings" class="settings-btn" title="Settings" aria-label="Settings">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
         <circle cx="12" cy="12" r="3"/>
@@ -310,6 +318,7 @@
         prev: document.getElementById('prev'),
         next: document.getElementById('next'),
         widgetToggle: document.getElementById('widgetToggle'),
+        equalizer: document.getElementById('equalizer'),
         settings: document.getElementById('settings'),
         min: document.getElementById('min'),
         max: document.getElementById('max'),
@@ -322,6 +331,7 @@
           playPause: 'Play / Pause',
           next: 'Next track',
           widget: 'Floating widget',
+          equalizer: 'Equalizer',
           settings: 'Settings',
           minimize: 'Minimize',
           maximize: 'Maximize / Restore',
@@ -332,6 +342,7 @@
           playPause: 'Oynat / Duraklat',
           next: 'Sonraki parça',
           widget: 'Yüzen widget',
+          equalizer: 'Ekolayzer',
           settings: 'Ayarlar',
           minimize: 'Küçült',
           maximize: 'Ekranı büyüt / geri yükle',
@@ -341,6 +352,10 @@
 
       window.setWidgetActive = function (active) {
         els.widgetToggle.classList.toggle('active', !!active);
+      };
+
+      window.setEqualizerActive = function (active) {
+        els.equalizer.classList.toggle('active', !!active);
       };
 
       function setLabel(el, text) {
@@ -356,6 +371,7 @@
         setLabel(els.playPause, t.playPause);
         setLabel(els.next, t.next);
         setLabel(els.widgetToggle, t.widget);
+        setLabel(els.equalizer, t.equalizer);
         setLabel(els.settings, t.settings);
         setLabel(els.min, t.minimize);
         setLabel(els.max, t.maximize);
@@ -451,6 +467,7 @@
         if (state.name) post('next');
       });
       els.widgetToggle.addEventListener('click', function () { post('widget_toggle'); });
+      els.equalizer.addEventListener('click', function () { post('equalizer'); });
       els.settings.addEventListener('click', function () { post('settings'); });
       els.min.addEventListener('click', function () { post('minimize'); });
       els.max.addEventListener('click', function () { post('maximize'); });
