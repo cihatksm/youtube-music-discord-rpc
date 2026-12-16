@@ -1715,6 +1715,7 @@ fn main() {
 
     system::set_launch_at_startup(startup_cfg.launch_at_startup);
     system::ensure_aumid_registered();
+    system::start_audio_session_branding();
 
     let mut window_builder = WindowBuilder::new()
         .with_title("YouTube Music")
@@ -1744,10 +1745,21 @@ fn main() {
     let (bar_rect, music_rect) = webview_rects(&window);
     let last_maximized = window.is_maximized();
 
-    let initial_eq_json = serde_json::to_string(&equalizer_audio_payload(&startup_cfg))
-        .unwrap_or_else(|_| {
-            r#"{"enabled":false,"preset":"flat","bands":[0,0,0,0,0,0,0,0,0,0],"preamp":0,"boost":1,"mono":false,"normalization":false}"#.to_string()
-        });
+    let mut initial_eq_payload = equalizer_audio_payload(&startup_cfg);
+    let session_token = format!(
+        "{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0)
+    );
+    if let Some(map) = initial_eq_payload.as_object_mut() {
+        map.insert("session".to_string(), serde_json::json!(session_token));
+    }
+    let initial_eq_json = serde_json::to_string(&initial_eq_payload).unwrap_or_else(|_| {
+        r#"{"enabled":false,"preset":"flat","bands":[0,0,0,0,0,0,0,0,0,0],"preamp":0,"boost":1,"mono":false,"normalization":false,"session":"fallback"}"#.to_string()
+    });
     let initial_eq_b64 = {
         use base64::Engine as _;
         base64::engine::general_purpose::STANDARD.encode(initial_eq_json.as_bytes())

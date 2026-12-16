@@ -81,7 +81,8 @@ window.addEventListener('DOMContentLoaded', () => {
             preamp: clampNumber(cfg.preamp, -12, 12, 0),
             boost: clampNumber(cfg.boost, 1, 2, 1),
             mono: !!cfg.mono,
-            normalization: !!cfg.normalization
+            normalization: !!cfg.normalization,
+            session: typeof cfg.session === 'string' ? cfg.session : null
         };
     };
 
@@ -128,7 +129,16 @@ window.addEventListener('DOMContentLoaded', () => {
         audioState.normalization = normalized.normalization;
     };
 
-    const initialEq = readStoredEq() || normalizeEqConfig(INITIAL_EQUALIZER);
+    const initialFromRust = normalizeEqConfig(INITIAL_EQUALIZER);
+    const storedEq = readStoredEq();
+    const eqSession = (initialFromRust && initialFromRust.session) || 'local';
+    const sameSession = !!(
+        storedEq &&
+        initialFromRust &&
+        storedEq.session &&
+        storedEq.session === initialFromRust.session
+    );
+    const initialEq = sameSession ? storedEq : initialFromRust;
     if (initialEq) applyAudioConfigToState(initialEq);
 
     const audioNeedsGraph = () => {
@@ -325,6 +335,7 @@ window.addEventListener('DOMContentLoaded', () => {
     window.applyEqualizer = function (cfg) {
         const normalized = normalizeEqConfig(cfg);
         if (!normalized) return;
+        normalized.session = eqSession;
         try {
             localStorage.setItem(AUDIO_STORAGE_KEY, JSON.stringify(normalized));
         } catch (e) {

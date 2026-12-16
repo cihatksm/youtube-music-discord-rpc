@@ -98,8 +98,47 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    margin-bottom: 26px;
+    margin-bottom: 18px;
   }
+  .search-box {
+    position: relative;
+    margin-bottom: 20px;
+  }
+  .search-box svg {
+    position: absolute;
+    left: 13px;
+    top: 50%;
+    width: 16px;
+    height: 16px;
+    transform: translateY(-50%);
+    color: var(--muted);
+    pointer-events: none;
+  }
+  .search-input {
+    width: 100%;
+    padding: 11px 40px 11px 38px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg-elev);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13.5px;
+    outline: none;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .search-input::placeholder { color: var(--muted); }
+  .search-input:focus { border-color: var(--border-strong); background: var(--bg-elev2); }
+  .search-input::-webkit-search-cancel-button { cursor: pointer; }
+  .empty-search {
+    margin: 18px 0 0;
+    padding: 26px 20px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    border: 1px dashed var(--border-strong);
+    border-radius: 12px;
+  }
+  .empty-search[hidden] { display: none; }
   .title-wrap { display: flex; align-items: center; gap: 14px; min-width: 0; }
   .icon-badge {
     width: 40px;
@@ -160,6 +199,24 @@
   .hint { margin-top: 3px; font-size: 12px; color: var(--muted); line-height: 1.4; }
   .divider { height: 1px; background: var(--border-soft); margin: 14px 0; }
   .options { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .behavior-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 11px;
+    padding: 2px 0;
+  }
+  .behavior-row .options {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    justify-content: stretch;
+  }
+  .behavior-row .option {
+    justify-content: flex-start;
+    min-width: 0;
+    white-space: normal;
+    line-height: 1.3;
+  }
   .option {
     position: relative;
     display: inline-flex;
@@ -469,6 +526,8 @@
   .update-modal .action-btn { margin-top: 16px; }
   body.update-forced { overflow: hidden; }
   body.update-forced .close-btn { visibility: hidden; pointer-events: none; }
+  .card[hidden] { display: none; }
+  .row[hidden], .range-row[hidden], .divider[hidden] { display: none; }
   @media (max-width: 760px) {
     .page { padding: 22px 16px 36px; }
     .row { flex-direction: column; align-items: flex-start; gap: 12px; }
@@ -476,6 +535,7 @@
     .toggle-row { flex-direction: row; align-items: center; }
     .range-row { grid-template-columns: 1fr; gap: 8px; }
     .range-value { text-align: left; }
+    .behavior-row .options { grid-template-columns: 1fr; }
   }
 </style>
 </head>
@@ -499,13 +559,21 @@
       </button>
     </header>
 
-    <main class="content">
+    <div class="search-box">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7"/>
+        <path d="M20 20l-3.5-3.5"/>
+      </svg>
+      <input class="search-input" id="settingsSearch" type="search" placeholder="Search settings..." aria-label="Search settings" autocomplete="off" spellcheck="false">
+    </div>
+
+    <main class="content" id="settingsContent">
       <section class="card">
         <div class="card-head">
           <h2 id="behaviorTitle">Window behavior</h2>
           <p id="behaviorDesc">Choose what happens when you close or minimize the window.</p>
         </div>
-        <div class="row">
+        <div class="row behavior-row">
           <div class="row-label">
             <div class="row-title" id="closeLabel">When closing the window</div>
             <div class="hint" id="closeHint">Action taken when you press the close button.</div>
@@ -529,7 +597,7 @@
           </div>
         </div>
         <div class="divider"></div>
-        <div class="row">
+        <div class="row behavior-row">
           <div class="row-label">
             <div class="row-title" id="minLabel">When minimizing the window</div>
             <div class="hint" id="minHint">Action taken when you press the minimize button.</div>
@@ -775,7 +843,7 @@
         <div class="row update-row">
           <div class="row-label">
             <div class="row-title" id="updatesLabel">Application updates</div>
-            <div class="hint" id="updatesVersion">Current version: 1.0.6</div>
+            <div class="hint" id="updatesVersion">Current version: 1.0.7</div>
           </div>
           <button class="action-btn" id="checkUpdatesBtn" type="button">Check for updates</button>
         </div>
@@ -800,6 +868,8 @@
         <p class="status-line" id="backupStatus" hidden></p>
       </section>
 
+      <p class="empty-search" id="emptySearch" hidden>No settings found.</p>
+
       <p class="footer-note" id="footerNote">Changes are saved automatically.</p>
     </main>
   </div>
@@ -818,7 +888,7 @@
       <div class="update-versions">
         <div class="version-box">
           <span class="version-label" id="updateCurrentLabel">Current version</span>
-          <span class="version-value" id="updateCurrentValue">1.0.6</span>
+          <span class="version-value" id="updateCurrentValue">1.0.7</span>
         </div>
         <div class="version-arrow" aria-hidden="true">→</div>
         <div class="version-box">
@@ -923,6 +993,8 @@
           backupExported: 'Settings exported successfully.',
           backupImported: 'Settings imported successfully.',
           backupError: 'Could not read or write the settings file.',
+          searchPlaceholder: 'Search settings...',
+          noResults: 'No settings found.',
           footerNote: 'Changes are saved automatically.'
         },
         tr: {
@@ -1010,6 +1082,8 @@
           backupExported: 'Ayarlar başarıyla dışa aktarıldı.',
           backupImported: 'Ayarlar başarıyla içe aktarıldı.',
           backupError: 'Ayar dosyası okunamadı veya yazılamadı.',
+          searchPlaceholder: 'Ayarlarda ara...',
+          noResults: 'Ayar bulunamadı.',
           footerNote: 'Değişiklikler otomatik olarak kaydedilir.'
         }
       };
@@ -1018,6 +1092,9 @@
         pageTitle: document.getElementById('pageTitle'),
         pageSubtitle: document.getElementById('pageSubtitle'),
         closeBtn: document.getElementById('closeBtn'),
+        settingsSearch: document.getElementById('settingsSearch'),
+        settingsContent: document.getElementById('settingsContent'),
+        emptySearch: document.getElementById('emptySearch'),
         behaviorTitle: document.getElementById('behaviorTitle'),
         behaviorDesc: document.getElementById('behaviorDesc'),
         closeLabel: document.getElementById('closeLabel'),
@@ -1124,6 +1201,7 @@
       let sleepTimerState = { active: false, remaining: 0 };
       let sleepSelected = 0;
       let theme = 'graphite';
+      let searchQuery = '';
 
       let settings = {
         language: 'en',
@@ -1291,12 +1369,44 @@
         els.retryUpdateBtn.textContent = t.retryUpdate;
       }
 
+      function applySearchFilter() {
+        const query = searchQuery.trim().toLowerCase();
+        const cards = els.settingsContent.querySelectorAll(':scope > .card');
+        let anyVisible = false;
+        cards.forEach((card) => {
+          const head = card.querySelector(':scope > .card-head');
+          const headText = (head ? head.textContent : '').toLowerCase();
+          const rows = Array.from(card.querySelectorAll(':scope > .row, :scope > .range-row'));
+          const dividers = Array.from(card.querySelectorAll(':scope > .divider'));
+          if (!query || headText.includes(query)) {
+            card.hidden = false;
+            rows.forEach((row) => { row.hidden = false; });
+            dividers.forEach((divider) => { divider.hidden = false; });
+            anyVisible = true;
+            return;
+          }
+          let visibleRows = 0;
+          rows.forEach((row) => {
+            const match = (row.textContent || '').toLowerCase().includes(query);
+            row.hidden = !match;
+            if (match) visibleRows++;
+          });
+          dividers.forEach((divider) => { divider.hidden = true; });
+          card.hidden = visibleRows === 0;
+          if (visibleRows > 0) anyVisible = true;
+        });
+        els.emptySearch.hidden = anyVisible;
+      }
+
       function applyTranslations() {
         const t = STRINGS[settings.language] || STRINGS.en;
         document.documentElement.lang = settings.language;
         document.title = t.title;
         els.pageTitle.textContent = t.title;
         els.pageSubtitle.textContent = t.subtitle;
+        els.settingsSearch.placeholder = t.searchPlaceholder;
+        els.settingsSearch.setAttribute('aria-label', t.searchPlaceholder);
+        els.emptySearch.textContent = t.noResults;
         els.closeBtn.title = t.closeTitle;
         els.closeBtn.setAttribute('aria-label', t.closeTitle);
         els.behaviorTitle.textContent = t.behaviorTitle;
@@ -1373,6 +1483,7 @@
         renderUpdateStatus();
         renderBackupStatus();
         renderUpdateOverlay();
+        applySearchFilter();
       }
 
       function render() {
@@ -1530,10 +1641,21 @@
         post({ action: 'retry_update' });
       });
 
+      els.settingsSearch.addEventListener('input', function () {
+        searchQuery = els.settingsSearch.value || '';
+        applySearchFilter();
+      });
+
       document.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape' && !forcedUpdateActive) {
-          post({ action: 'close_settings' });
+        if (event.key !== 'Escape' || forcedUpdateActive) return;
+        if (document.activeElement === els.settingsSearch && els.settingsSearch.value) {
+          els.settingsSearch.value = '';
+          searchQuery = '';
+          applySearchFilter();
+          event.preventDefault();
+          return;
         }
+        post({ action: 'close_settings' });
       });
 
       render();

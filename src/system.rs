@@ -215,6 +215,161 @@ pub fn show_track_notification(title: &str, artist: &str, image_url: &str) -> Re
     }
 }
 
+fn app_icon_ico_file() -> Option<std::path::PathBuf> {
+    let mut candidates = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            candidates.push(dir.join("assets").join("icon.ico"));
+            candidates.push(dir.join("icon.ico"));
+            if let Some(parent) = dir.parent() {
+                candidates.push(parent.join("assets").join("icon.ico"));
+            }
+        }
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        candidates.push(cwd.join("assets").join("icon.ico"));
+    }
+    candidates.push(
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("assets")
+            .join("icon.ico"),
+    );
+    if let Some(found) = candidates.into_iter().find(|path| path.exists()) {
+        return Some(found);
+    }
+    let fallback = std::env::temp_dir().join("ytmusic-discord-rpc-icon.ico");
+    std::fs::write(&fallback, include_bytes!("../assets/icon.ico")).ok()?;
+    Some(fallback)
+}
+
+#[cfg(windows)]
+fn webview_descendant_process_ids() -> Vec<u32> {
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
+        TH32CS_SNAPPROCESS,
+    };
+
+    let my_pid = std::process::id();
+    let mut entries: Vec<(u32, u32, String)> = Vec::new();
+    unsafe {
+        let Ok(snapshot) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
+            return Vec::new();
+        };
+        let mut entry = PROCESSENTRY32W {
+            dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
+            ..Default::default()
+        };
+        if Process32FirstW(snapshot, &mut entry).is_ok() {
+            loop {
+                let end = entry
+                    .szExeFile
+                    .iter()
+                    .position(|&c| c == 0)
+                    .unwrap_or(entry.szExeFile.len());
+                let name = String::from_utf16_lossy(&entry.szExeFile[..end]);
+                entries.push((
+                    entry.th32ProcessID,
+                    entry.th32ParentProcessID,
+                    name.to_ascii_lowercase(),
+                ));
+                if Process32NextW(snapshot, &mut entry).is_err() {
+                    break;
+                }
+            }
+        }
+        let _ = CloseHandle(snapshot);
+    }
+
+    let mut descendants = vec![my_pid];
+    loop {
+        let mut added = false;
+        for (pid, parent, _) in &entries {
+            if descendants.contains(parent) && !descendants.contains(pid) {
+                descendants.push(*pid);
+                added = true;
+            }
+        }
+        if !added {
+            break;
+        }
+    }
+    descendants.retain(|pid| *pid != my_pid);
+    descendants
+}
+
+#[cfg(windows)]
+fn brand_webview_audio_sessions_once(display_name: &[u16], icon_path: &[u16]) {
+    use windows::Win32::Media::Audio::{
+        IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator, eConsole, eRender,
+    };
+    use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance};
+    use windows::core::{GUID, Interface, PCWSTR};
+
+    let pids = webview_descendant_process_ids();
+    if pids.is_empty() {
+        return;
+    }
+
+    let clsid_enumerator = GUID::from_u128(0xBCDE0395_E52F_467C_8E3D_C4579291692E);
+    unsafe {
+        let Ok(enumerator) =
+            CoCreateInstance::<_, IMMDeviceEnumerator>(&clsid_enumerator, None, CLSCTX_ALL)
+        else {
+            return;
+        };
+        let Ok(device) = enumerator.GetDefaultAudioEndpoint(eRender, eConsole) else {
+            return;
+        };
+        let Ok(manager) = device.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None) else {
+            return;
+        };
+        let Ok(sessions) = manager.GetSessionEnumerator() else {
+            return;
+        };
+        let count = sessions.GetCount().unwrap_or(0);
+        for index in 0..count {
+            let Ok(control) = sessions.GetSession(index) else {
+                continue;
+            };
+            let Ok(control2) = control.cast::<IAudioSessionControl2>() else {
+                continue;
+            };
+            let pid = control2.GetProcessId().unwrap_or(0);
+            if !pids.contains(&pid) {
+                continue;
+            }
+            let _ = control2.SetDisplayName(PCWSTR(display_name.as_ptr()), std::ptr::null());
+            let _ = control2.SetIconPath(PCWSTR(icon_path.as_ptr()), std::ptr::null());
+        }
+    }
+}
+
+pub fn start_audio_session_branding() {
+    #[cfg(windows)]
+    {
+        let display_name: Vec<u16> = "YouTube Music Discord RPC\0".encode_utf16().collect();
+        let icon_path: Vec<u16> = app_icon_ico_file()
+            .map(|path| {
+                path.to_string_lossy()
+                    .encode_utf16()
+                    .chain(std::iter::once(0))
+                    .collect()
+            })
+            .unwrap_or_else(|| "icon.ico\0".encode_utf16().collect());
+        std::thread::spawn(move || {
+            use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
+            unsafe {
+                let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            }
+            loop {
+                brand_webview_audio_sessions_once(&display_name, &icon_path);
+                std::thread::sleep(std::time::Duration::from_secs(2));
+            }
+        });
+    }
+}
+
 pub fn set_window_opacity(hwnd: isize, opacity: f64) {
     #[cfg(windows)]
     {
