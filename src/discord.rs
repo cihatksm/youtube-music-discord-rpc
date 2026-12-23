@@ -328,6 +328,7 @@ struct PresenceState {
     pause_checker: i32,
     paused: bool,
     last_sample_ms: Option<i64>,
+    no_track_samples: i32,
     options: PresenceOptions,
 }
 
@@ -340,6 +341,7 @@ impl PresenceState {
             pause_checker: 0,
             paused: false,
             last_sample_ms: None,
+            no_track_samples: 0,
             options: PresenceOptions::default(),
         }
     }
@@ -367,8 +369,19 @@ impl PresenceState {
         is_dev: bool,
     ) -> Option<Value> {
         if data.name.is_empty() {
+            self.no_track_samples += 1;
+            if self.no_track_samples >= 2 {
+                self.old = None;
+                self.anchor_start = None;
+                self.anchor_end = None;
+                self.pause_checker = 0;
+                self.paused = false;
+                self.last_sample_ms = None;
+                return Some(Value::Null);
+            }
             return None;
         }
+        self.no_track_samples = 0;
         let current_time = now_ms();
 
         let is_initial = self.old.is_none();
@@ -687,6 +700,29 @@ fn read_presence_settings(config: &SharedConfig) -> (bool, bool, bool, PresenceO
     )
 }
 
+fn update_desired(desired: &mut Option<String>, enabled: bool, activity: Option<Value>) {
+    if !enabled {
+        *desired = None;
+        return;
+    }
+    if let Some(activity) = activity {
+        *desired = Some(activity.to_string());
+    }
+}
+
+fn should_send_activity(
+    last_sent: Option<&str>,
+    desired: Option<&str>,
+    since_last_send: Duration,
+) -> Option<String> {
+    let payload = desired?;
+    if last_sent != Some(payload) || since_last_send >= Duration::from_secs(30) {
+        Some(payload.to_string())
+    } else {
+        None
+    }
+}
+
 fn discord_worker_loop(
     client_id: String,
     config: SharedConfig,
@@ -713,7 +749,7 @@ fn discord_worker_loop(
                 if let Some(client) = ipc.take() {
                     let _ = client.send_command(None);
                 }
-                desired = None;
+                update_desired(&mut desired, false, None);
                 last_sent = None;
                 presence.set_options(options);
             }
@@ -749,26 +785,30 @@ fn discord_worker_loop(
 
             // Send pending activity if connected. Also refresh periodically so a
             // Discord restart is detected even when the activity did not change.
-            if let (Some(client), Some(payload)) = (&ipc, &desired) {
-                let changed = last_sent.as_deref() != Some(payload.as_str());
-                if changed || last_send_time.elapsed() >= Duration::from_secs(30) {
-                    if changed {
-                        rpc_call_count += 1;
+            if let (Some(client), Some(payload)) = (
+                &ipc,
+                should_send_activity(
+                    last_sent.as_deref(),
+                    desired.as_deref(),
+                    last_send_time.elapsed(),
+                ),
+            ) {
+                if last_sent.as_deref() != Some(payload.as_str()) {
+                    rpc_call_count += 1;
+                }
+                match client.send_command(Some(
+                    serde_json::from_str::<Value>(&payload).unwrap_or(Value::Null),
+                )) {
+                    Ok(()) => {
+                        last_sent = Some(payload);
+                        last_send_time = Instant::now();
                     }
-                    match client.send_command(Some(
-                        serde_json::from_str::<Value>(payload).unwrap_or(Value::Null),
-                    )) {
-                        Ok(()) => {
-                            last_sent = Some(payload.clone());
-                            last_send_time = Instant::now();
-                        }
-                        Err(err) => {
-                            rpc_error_count += 1;
-                            log_dev(
-                                is_dev,
-                                format!("setActivity REJECTED #{rpc_error_count}: {err}"),
-                            );
-                        }
+                    Err(err) => {
+                        rpc_error_count += 1;
+                        log_dev(
+                            is_dev,
+                            format!("setActivity REJECTED #{rpc_error_count}: {err}"),
+                        );
                     }
                 }
             }
@@ -800,20 +840,14 @@ fn discord_worker_loop(
             Ok(DiscordCommand::SetMusic(data)) => {
                 let (cfg_enabled, show_music, show_ad, options) = read_presence_settings(&config);
                 presence.set_options(options);
-                if let Some(activity) = presence.handle_music(data, show_music, show_ad, is_dev) {
-                    if cfg_enabled {
-                        desired = Some(activity.to_string());
-                    }
-                }
+                let activity = presence.handle_music(data, show_music, show_ad, is_dev);
+                update_desired(&mut desired, cfg_enabled, activity);
             }
             Ok(DiscordCommand::Refresh) => {
                 let (cfg_enabled, show_music, show_ad, options) = read_presence_settings(&config);
                 presence.set_options(options);
-                if let Some(activity) = presence.rebuild_current(show_music, show_ad) {
-                    if cfg_enabled {
-                        desired = Some(activity.to_string());
-                    }
-                }
+                let activity = presence.rebuild_current(show_music, show_ad);
+                update_desired(&mut desired, cfg_enabled, activity);
             }
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => break,
@@ -1254,5 +1288,139 @@ mod tests {
             )
             .unwrap();
         assert_eq!(state.anchor_end, Some(end));
+    }
+
+    #[test]
+    fn pause_clears_anchors_and_resume_reanchors_to_media_position() {
+        let mut state = PresenceState::new();
+        let mut data = sample_data("Song", "Artist", 10.0, 200.0);
+        data.is_playing = Some(true);
+        let initial = state
+            .handle_music(data.clone(), true, true, false)
+            .expect("initial activity");
+        assert!(initial.get("timestamps").is_some());
+        let initial_start = state.anchor_start.unwrap();
+        assert_eq!(state.anchor_end.unwrap() - initial_start, 200_000);
+
+        let mut paused = data.clone();
+        paused.is_playing = Some(false);
+        let paused_activity = state
+            .handle_music(paused, true, true, false)
+            .expect("paused activity");
+        assert!(paused_activity.get("timestamps").is_none());
+        assert!(state.anchor_start.is_none());
+        assert!(state.anchor_end.is_none());
+        assert!(state.last_sample_ms.is_none());
+
+        let mut resumed = data;
+        resumed.is_playing = Some(true);
+        resumed.times.music_now = 12.0;
+        let before = now_ms();
+        let resumed_activity = state
+            .handle_music(resumed, true, true, false)
+            .expect("resumed activity");
+        let after = now_ms();
+        assert!(resumed_activity.get("timestamps").is_some());
+        let new_start = state.anchor_start.unwrap();
+        let new_end = state.anchor_end.unwrap();
+        assert!(new_start >= before - 12_000 - 100 && new_start <= after - 12_000 + 100);
+        assert_eq!(new_end - new_start, 200_000);
+        assert!(new_start < initial_start - 1_000);
+    }
+
+    #[test]
+    fn clears_presence_after_two_empty_track_samples() {
+        let mut state = PresenceState::new();
+        let mut playing = sample_data("Song", "Artist", 10.0, 200.0);
+        playing.is_playing = Some(true);
+        assert!(state.handle_music(playing, true, true, false).is_some());
+
+        let no_track = MusicData::default();
+        assert!(
+            state
+                .handle_music(no_track.clone(), true, true, false)
+                .is_none()
+        );
+        let cleared = state.handle_music(no_track, true, true, false);
+        assert_eq!(cleared, Some(Value::Null));
+        assert!(state.old.is_none());
+    }
+
+    #[test]
+    fn no_track_counter_resets_when_a_track_returns() {
+        let mut state = PresenceState::new();
+        let mut first = sample_data("Song A", "Artist", 10.0, 200.0);
+        first.is_playing = Some(true);
+        assert!(state.handle_music(first, true, true, false).is_some());
+
+        let no_track = MusicData::default();
+        assert!(
+            state
+                .handle_music(no_track.clone(), true, true, false)
+                .is_none()
+        );
+
+        let mut second = sample_data("Song B", "Artist", 5.0, 180.0);
+        second.is_playing = Some(true);
+        assert!(state.handle_music(second, true, true, false).is_some());
+
+        assert!(
+            state
+                .handle_music(no_track.clone(), true, true, false)
+                .is_none()
+        );
+        assert_eq!(
+            state.handle_music(no_track, true, true, false),
+            Some(Value::Null)
+        );
+    }
+
+    #[test]
+    fn desired_updates_follow_settings_and_reconnect_rules() {
+        let mut desired = None;
+        let activity = json!({ "name": "Song" });
+
+        update_desired(&mut desired, true, Some(activity.clone()));
+        assert_eq!(desired.as_deref(), Some(activity.to_string().as_str()));
+
+        // Same payload: no update before the 30s refresh, periodic refresh after it.
+        assert!(
+            should_send_activity(
+                desired.as_deref(),
+                desired.as_deref(),
+                Duration::from_secs(5)
+            )
+            .is_none()
+        );
+        assert!(
+            should_send_activity(
+                desired.as_deref(),
+                desired.as_deref(),
+                Duration::from_secs(30)
+            )
+            .is_some()
+        );
+
+        // Reconnect: last_sent is cleared, so the current desired payload is republished.
+        assert_eq!(
+            should_send_activity(None, desired.as_deref(), Duration::ZERO),
+            desired
+        );
+
+        // Clearing the activity (CB-3) is carried as the "null" payload.
+        update_desired(&mut desired, true, Some(Value::Null));
+        assert_eq!(desired.as_deref(), Some("null"));
+
+        // Unchanged handle_music result keeps the pending payload.
+        update_desired(&mut desired, true, Some(Value::Null));
+        assert_eq!(desired.as_deref(), Some("null"));
+        let mut kept = Some("existing".to_string());
+        update_desired(&mut kept, true, None);
+        assert_eq!(kept.as_deref(), Some("existing"));
+
+        // discordEnabled=false removes the pending activity and nothing is sent.
+        update_desired(&mut desired, false, Some(activity));
+        assert!(desired.is_none());
+        assert!(should_send_activity(None, desired.as_deref(), Duration::ZERO).is_none());
     }
 }

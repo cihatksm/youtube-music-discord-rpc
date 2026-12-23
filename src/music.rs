@@ -65,6 +65,15 @@ impl MusicState {
     }
 
     pub fn process(&mut self, mut data: MusicData) -> UpdateOutcome {
+        if data.name.is_empty() {
+            self.current = None;
+            data.is_paused = true;
+            return UpdateOutcome {
+                data,
+                is_paused: true,
+                fetch: None,
+            };
+        }
         if !data.times.music_now.is_finite() || data.times.music_now < 0.0 {
             data.times.music_now = 0.0;
         }
@@ -324,6 +333,15 @@ mod tests {
         let outcome = state.process(unknown);
         assert_eq!(outcome.data.times.music_now, 0.0);
         assert_eq!(outcome.data.times.music_max, 0.0);
+    }
+
+    #[test]
+    fn empty_track_skips_thumbnail_lookup() {
+        let mut state = MusicState::new();
+        let outcome = state.process(MusicData::default());
+        assert!(outcome.fetch.is_none());
+        assert!(outcome.is_paused);
+        assert!(state.current.is_none());
     }
 
     #[test]

@@ -65,6 +65,8 @@
   ve `mediaSession.playbackState`'e düş - from v1.0.11.
 - `ureq` native-tls bazı Windows makinelerde sertifika zinciri hatası verebilir - internet testi TCP
   443 probe kullanır - from v1.0.9.
+- Yazdığın `navigator.mediaSession.metadata`'yı geri okuma - kaynak DOM/medya öğesi olsun, parça
+  yokken `metadata = null` ve `playbackState = 'none'` yap - from 0002.
 - YouTube Music reklamları engellenmez - canlı ölçümlerde reklam bitmeden parça verisi ölçme - from
   v1.0.11.
 - `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222` yalnızca debug test aracıdır -
@@ -74,6 +76,7 @@
 
 - `cargo fmt --check`: Rust biçimlendirmesi.
 - `node --check src/inject.js`: enjekte edilen JS sözdizimi.
+- `node --test tests/inject.test.mjs`: enjekte edilen JS metadata/oynatma davranış testleri.
 - `cargo test`: model/migrasyon, zaman senkronu, Discord payload/pause, güncelleme ve internet
   testleri.
 - `./scripts/doctor` / `./scripts/ci`: ANEW yapısı, spec/plan kapıları, test/kanıt kuralları.

@@ -39,6 +39,18 @@ window.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    // Never let metadata written by this script linger after the track disappears.
+    const clearMediaSession = () => {
+        try {
+            if ('mediaSession' in navigator) {
+                navigator.mediaSession.metadata = null;
+                navigator.mediaSession.playbackState = 'none';
+            }
+        } catch (e) {
+            // ignore
+        }
+    };
+
     // Web Audio engine: 10-band EQ + preamp + volume boost + mono + normalization.
     const AUDIO_STORAGE_KEY = 'ytm_rpc_audio_v2';
     const EQ_BAND_DEFS = [
@@ -358,7 +370,18 @@ window.addEventListener('DOMContentLoaded', () => {
 
     function getMusicDetails() {
         const musicBar = document.getElementsByTagName('ytmusic-player-bar')[0];
-        if (!musicBar) return null;
+        if (!musicBar) {
+            clearMediaSession();
+            return null;
+        }
+
+        // An ended media element means there is no playing track, even while YouTube Music
+        // still leaves the finished track's title in the player bar.
+        const currentMedia = getMainMediaElement();
+        if (currentMedia && currentMedia.ended) {
+            clearMediaSession();
+            return null;
+        }
 
         // Helper: try multiple selectors and return first match
         const qFirst = (selectors, root = musicBar) => {
@@ -455,17 +478,10 @@ window.addEventListener('DOMContentLoaded', () => {
                 if (dataSrc) return dataSrc;
             }
 
-            // meta og:image or link image_src
+            // meta og:image or link image_src (never read back navigator.mediaSession:
+            // that metadata is written from the DOM here, so it would be stale on track change)
             const meta = document.querySelector('meta[property="og:image"], meta[name="og:image"], link[rel="image_src"]');
             if (meta) return meta.getAttribute('content') || meta.getAttribute('href') || '';
-
-            // navigator.mediaSession artwork fallback
-            try {
-                const m = navigator.mediaSession && navigator.mediaSession.metadata;
-                if (m && m.artwork && m.artwork[0] && m.artwork[0].src) return m.artwork[0].src;
-            } catch (e) {
-                // ignore
-            }
 
             return '';
         };
@@ -707,19 +723,23 @@ window.addEventListener('DOMContentLoaded', () => {
         };
 
         // MediaSession integration and robust play-state detection (desktop + mweb)
-        if ('mediaSession' in navigator && name) {
-            navigator.mediaSession.metadata = new MediaMetadata({
-                title: name,
-                artist: artists,
-                artwork: imageUrl ? [{ src: imageUrl }] : []
-            });
+        if ('mediaSession' in navigator) {
+            if (name) {
+                navigator.mediaSession.metadata = new MediaMetadata({
+                    title: name,
+                    artist: artists,
+                    artwork: imageUrl ? [{ src: imageUrl }] : []
+                });
 
-            navigator.mediaSession.setActionHandler('play', () => controlMusic('play'));
-            navigator.mediaSession.setActionHandler('pause', () => controlMusic('pause'));
-            navigator.mediaSession.setActionHandler('previoustrack', () => controlMusic('previous'));
-            navigator.mediaSession.setActionHandler('nexttrack', () => controlMusic('next'));
+                navigator.mediaSession.setActionHandler('play', () => controlMusic('play'));
+                navigator.mediaSession.setActionHandler('pause', () => controlMusic('pause'));
+                navigator.mediaSession.setActionHandler('previoustrack', () => controlMusic('previous'));
+                navigator.mediaSession.setActionHandler('nexttrack', () => controlMusic('next'));
 
-            navigator.mediaSession.playbackState = musicDetails.isPlaying ? 'playing' : 'paused';
+                navigator.mediaSession.playbackState = musicDetails.isPlaying ? 'playing' : 'paused';
+            } else {
+                clearMediaSession();
+            }
         }
 
         return musicDetails;
@@ -743,19 +763,20 @@ window.addEventListener('DOMContentLoaded', () => {
         postToHost(details);
     };
 
-    // Try reading metadata from navigator.mediaSession (site may set this)
-    const readFromMediaSession = () => {
-        try {
-            const m = navigator.mediaSession && navigator.mediaSession.metadata;
-            if (!m) return null;
-            const title = m.title || '';
-            const artist = m.artist || '';
-            const artwork = (m.artwork && m.artwork[0] && m.artwork[0].src) || '';
-            if (!title && !artist) return null;
-            return { name: title, artists: artist, imageUrl: artwork };
-        } catch (e) {
-            return null;
-        }
+    // No playing track (paused-to-empty, track ended, player bar missing, or a non-music
+    // page): tell the host explicitly so the old Discord presence and its timer are cleared.
+    const sendNoTrack = () => {
+        lastSentHash = null;
+        postToHost({
+            name: '',
+            artists: '',
+            imageUrl: '',
+            songUrl: '',
+            shuffleOn: false,
+            repeatMode: 'NONE',
+            isPlaying: false,
+            times: { musicMin: 0, musicMax: 0, musicNow: 0 }
+        });
     };
 
     // Attach listeners to every HTML5 media element (video on desktop, audio on mweb).
@@ -820,17 +841,7 @@ window.addEventListener('DOMContentLoaded', () => {
                 if (!bar) return;
 
                 const mo = new MutationObserver((mutations) => {
-                    // On any mutation, try to read mediaSession first, then DOM
-                    const ms = readFromMediaSession();
-                    if (ms && (ms.name || ms.artists)) {
-                        const base = getMusicDetails() || {};
-                        base.name = base.name || ms.name;
-                        base.artists = base.artists || ms.artists;
-                        base.imageUrl = base.imageUrl || ms.imageUrl;
-                        sendIfChanged(base);
-                    } else {
-                        sendIfChanged(getMusicDetails());
-                    }
+                    sendIfChanged(getMusicDetails());
                     // Also ensure audio listeners attached
                     attachAudioListeners();
                 });
@@ -838,16 +849,7 @@ window.addEventListener('DOMContentLoaded', () => {
                 mo.observe(bar, { attributes: true, childList: true, subtree: true });
 
                 // Also attach once at observe start
-                const ms = readFromMediaSession();
-                if (ms) {
-                    const base = getMusicDetails() || {};
-                    base.name = base.name || ms.name;
-                    base.artists = base.artists || ms.artists;
-                    base.imageUrl = base.imageUrl || ms.imageUrl;
-                    sendIfChanged(base);
-                } else {
-                    sendIfChanged(getMusicDetails());
-                }
+                sendIfChanged(getMusicDetails());
 
                 attachAudioListeners();
             };
@@ -875,16 +877,11 @@ window.addEventListener('DOMContentLoaded', () => {
 
     const fallbackInterval = setInterval(() => {
         try {
-            // Prefer mediaSession if site provides it
-            const ms = readFromMediaSession();
-            if (ms && (ms.name || ms.artists)) {
-                const base = getMusicDetails() || {};
-                base.name = base.name || ms.name;
-                base.artists = base.artists || ms.artists;
-                base.imageUrl = base.imageUrl || ms.imageUrl;
-                sendIfChanged(base, true);
+            const details = getMusicDetails();
+            if (details && details.name) {
+                sendIfChanged(details, true);
             } else {
-                sendIfChanged(getMusicDetails(), true);
+                sendNoTrack();
             }
             attachAudioListeners();
             if (audioNeedsGraph()) ensureAudioGraph();
