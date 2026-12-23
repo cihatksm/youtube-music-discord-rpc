@@ -32,7 +32,8 @@ function makeElement(tag, attrs = {}) {
   };
 }
 
-function makeHarness() {
+function makeHarness(options = {}) {
+  const playerApiMode = options.playerApiMode || 'full';
   const posted = [];
   const intervals = [];
   const media = {
@@ -80,6 +81,19 @@ function makeHarness() {
     return null;
   };
 
+  const playerListeners = new Map();
+  const playerApi = {
+    response: null,
+    getPlayerResponse() {
+      return this.response;
+    },
+    addEventListener(event, fn) {
+      const list = playerListeners.get(event) || [];
+      list.push(fn);
+      playerListeners.set(event, list);
+    },
+  };
+
   const document = {
     body: makeElement('body'),
     _barPresent: true,
@@ -90,6 +104,11 @@ function makeHarness() {
     querySelector(selector) {
       if (selector === 'video.html5-main-video' || selector === '#movie_player video' || selector === 'video') {
         return media;
+      }
+      if (selector === '#movie_player') {
+        if (playerApiMode === 'missing') return null;
+        if (playerApiMode === 'noresponse') return {};
+        return playerApi;
       }
       if (selector === 'audio') return null;
       if (selector.includes('.title')) return title;
@@ -155,7 +174,10 @@ function makeHarness() {
       return intervals.length;
     },
     clearInterval: () => {},
-    setTimeout: () => 0,
+    setTimeout: (fn) => {
+      fn();
+      return 0;
+    },
     clearTimeout: () => {},
   };
   vm.createContext(sandbox);
@@ -173,6 +195,12 @@ function makeHarness() {
     songLink,
     mediaSession,
     intervals,
+    setPlayerResponse(videoDetails) {
+      playerApi.response = videoDetails ? { videoDetails } : null;
+    },
+    firePlayerEvent(event, ...args) {
+      for (const fn of playerListeners.get(event) || []) fn(event, ...args);
+    },
     runFallback() {
       for (const entry of intervals) entry.fn();
     },
@@ -247,6 +275,70 @@ test('ended media with the title still in the player bar reports no-track', () =
   h.runFallback();
   const last = h.posted.at(-1);
   assert.equal(last.name, '', 'an ended track must clear the presence even if its title remains in the DOM');
+});
+
+test('player API metadata wins over a stale DOM title', () => {
+  const h = makeHarness();
+  h.title.textContent = 'Brau - Old Stale Title';
+  h.byline.textContent = 'GAZ LIVE';
+  h.img.src = 'https://img.example/old.jpg';
+  h.setPlayerResponse({
+    videoId: 'bbbbbbbbbbb',
+    title: 'Daha Çok Var',
+    author: 'Wegh',
+    lengthSeconds: 164,
+    thumbnail: { thumbnails: [{ url: 'https://img.example/new.jpg' }] },
+  });
+  h.runFallback();
+  const last = h.posted.at(-1);
+  assert.equal(last.name, 'Daha Çok Var');
+  assert.equal(last.artists, 'Wegh');
+  assert.equal(last.imageUrl, 'https://img.example/new.jpg');
+  assert.equal(last.songUrl, 'https://music.youtube.com/watch?v=bbbbbbbbbbb');
+  assert.equal(last.times.musicMax, 164);
+});
+
+test('videodatachange posts the new track immediately without waiting for polling', () => {
+  const h = makeHarness();
+  h.setPlayerResponse({
+    videoId: 'aaaaaaaaaaa',
+    title: 'Song A',
+    author: 'Artist A',
+    lengthSeconds: 200,
+    thumbnail: { thumbnails: [{ url: 'https://img.example/a.jpg' }] },
+  });
+  h.title.textContent = 'Song B';
+  h.byline.textContent = 'Artist B';
+  h.setPlayerResponse({
+    videoId: 'bbbbbbbbbbb',
+    title: 'Song B',
+    author: 'Artist B',
+    lengthSeconds: 190,
+    thumbnail: { thumbnails: [{ url: 'https://img.example/b.jpg' }] },
+  });
+  h.firePlayerEvent('videodatachange', 'dataupdated', { videoId: 'bbbbbbbbbbb' });
+  const last = h.posted.at(-1);
+  assert.equal(last.name, 'Song B');
+  assert.equal(last.artists, 'Artist B');
+});
+
+test('DOM fallback still works when the player API is missing or incomplete', () => {
+  for (const playerApiMode of ['missing', 'noresponse']) {
+    const h = makeHarness({ playerApiMode });
+    assert.equal(h.posted.at(-1).name, 'Song A');
+    h.title.textContent = 'Song B';
+    h.byline.textContent = 'Artist B • Album B';
+    h.img.src = 'https://img.example/b.jpg';
+    h.songLink._attrs.href = 'watch?v=bbbbbbbbbbb';
+    h.media.currentTime = 0.4;
+    h.media.duration = 190;
+    h.runFallback();
+    const last = h.posted.at(-1);
+    assert.equal(last.name, 'Song B');
+    assert.equal(last.artists, 'Artist B');
+    assert.equal(last.imageUrl, 'https://img.example/b.jpg');
+    assert.equal(last.songUrl, 'https://music.youtube.com/watch?v=bbbbbbbbbbb');
+  }
 });
 
 test('missing DOM title never mixes stale media session metadata with new timing', () => {

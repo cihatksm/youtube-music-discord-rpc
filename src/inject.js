@@ -39,15 +39,40 @@ window.addEventListener('DOMContentLoaded', () => {
         }
     };
 
-    // Never let metadata written by this script linger after the track disappears.
-    const clearMediaSession = () => {
+    // Never write navigator.mediaSession metadata/state: the site owns it. Read the
+    // player's own API as the primary source; DOM scraping is only a fallback.
+    const getPlayerApi = () => {
         try {
-            if ('mediaSession' in navigator) {
-                navigator.mediaSession.metadata = null;
-                navigator.mediaSession.playbackState = 'none';
-            }
+            return document.querySelector('#movie_player');
         } catch (e) {
-            // ignore
+            return null;
+        }
+    };
+
+    const cleanApiText = (value) => (value || '').replace(/\s+/g, ' ').trim();
+
+    const readPlayerApiDetails = () => {
+        try {
+            const api = getPlayerApi();
+            if (!api || typeof api.getPlayerResponse !== 'function') return null;
+            const response = api.getPlayerResponse();
+            const vd = response && response.videoDetails;
+            if (!vd || !vd.videoId) return null;
+            const title = cleanApiText(vd.title);
+            if (!title) return null;
+            const thumbs = vd.thumbnail && vd.thumbnail.thumbnails;
+            const artwork = Array.isArray(thumbs) && thumbs.length
+                ? (thumbs[thumbs.length - 1] && thumbs[thumbs.length - 1].url) || ''
+                : '';
+            return {
+                name: title,
+                artists: cleanApiText(vd.author),
+                imageUrl: artwork,
+                songUrl: 'https://music.youtube.com/watch?v=' + vd.videoId,
+                duration: Number(vd.lengthSeconds) || 0
+            };
+        } catch (e) {
+            return null;
         }
     };
 
@@ -371,7 +396,6 @@ window.addEventListener('DOMContentLoaded', () => {
     function getMusicDetails() {
         const musicBar = document.getElementsByTagName('ytmusic-player-bar')[0];
         if (!musicBar) {
-            clearMediaSession();
             return null;
         }
 
@@ -379,9 +403,10 @@ window.addEventListener('DOMContentLoaded', () => {
         // still leaves the finished track's title in the player bar.
         const currentMedia = getMainMediaElement();
         if (currentMedia && currentMedia.ended) {
-            clearMediaSession();
             return null;
         }
+
+        const apiDetails = readPlayerApiDetails();
 
         // Helper: try multiple selectors and return first match
         const qFirst = (selectors, root = musicBar) => {
@@ -478,8 +503,8 @@ window.addEventListener('DOMContentLoaded', () => {
                 if (dataSrc) return dataSrc;
             }
 
-            // meta og:image or link image_src (never read back navigator.mediaSession:
-            // that metadata is written from the DOM here, so it would be stale on track change)
+            // meta og:image or link image_src (navigator.mediaSession is owned by the
+            // site; the cover comes only from the player API or DOM)
             const meta = document.querySelector('meta[property="og:image"], meta[name="og:image"], link[rel="image_src"]');
             if (meta) return meta.getAttribute('content') || meta.getAttribute('href') || '';
 
@@ -489,9 +514,9 @@ window.addEventListener('DOMContentLoaded', () => {
         // Collapse any whitespace/newlines (innerText can add line breaks around "&")
         const cleanText = (value) => (value || '').replace(/\s+/g, ' ').trim();
 
-        // Title / artist fallbacks
+        // Title / artist fallbacks (player API wins; DOM is stale sometimes)
         const nameEl = qFirst(['.content-info-wrapper .title', '.middle-controls .title', '.title', 'yt-formatted-string.title', '.content-info-wrapper yt-formatted-string.title']);
-        const name = cleanText(nameEl?.textContent || nameEl?.innerText) || '';
+        const name = (apiDetails && apiDetails.name) || cleanText(nameEl?.textContent || nameEl?.innerText) || '';
 
         let artists = '';
         const artistsEl = qFirst(['.content-info-wrapper .byline', '.byline', '.byline-wrapper .subtitle .byline', '.byline-wrapper', '.content-info-wrapper .subtitle .byline']);
@@ -500,8 +525,9 @@ window.addEventListener('DOMContentLoaded', () => {
             artists = cleanText(musicBar.querySelector('.subtitle')?.textContent || musicBar.querySelector('.subtitle')?.innerText) || '';
         }
         if (artists.includes('•')) artists = cleanText(artists.split('•')[0]);
+        if (apiDetails && apiDetails.artists) artists = apiDetails.artists;
 
-        const imageUrl = findImageSrc();
+        const imageUrl = (apiDetails && apiDetails.imageUrl) || findImageSrc();
 
         // Times: the HTML5 media element is the source of truth.
         // Never mix DOM slider/time-info values with a media element that is still loading,
@@ -540,6 +566,8 @@ window.addEventListener('DOMContentLoaded', () => {
             }
         }
 
+        if (apiDetails && apiDetails.duration > 0) musicMax = Math.round(apiDetails.duration);
+
         if (!Number.isFinite(musicNow) || musicNow < 0) musicNow = 0;
         if (!Number.isFinite(musicMax) || musicMax < 0) musicMax = 0;
         musicNow = Math.floor(musicNow);
@@ -553,6 +581,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
         // Try to resolve a canonical song URL from the player DOM
         const findSongUrl = () => {
+            if (apiDetails && apiDetails.songUrl) return apiDetails.songUrl;
             try {
                 // Collect anchors from the player and the whole document (deduplicated)
                 let anchors = [];
@@ -682,6 +711,16 @@ window.addEventListener('DOMContentLoaded', () => {
                 // ignore
             }
             try {
+                const api = getPlayerApi();
+                if (api && typeof api.getPlayerState === 'function') {
+                    const state = api.getPlayerState();
+                    if (state === 1 || state === 3) return true;
+                    if (state === 0 || state === 2) return false;
+                }
+            } catch (e) {
+                // ignore
+            }
+            try {
                 const state = navigator.mediaSession && navigator.mediaSession.playbackState;
                 if (state === 'playing') return true;
                 if (state === 'paused') return false;
@@ -722,23 +761,15 @@ window.addEventListener('DOMContentLoaded', () => {
             }
         };
 
-        // MediaSession integration and robust play-state detection (desktop + mweb)
+        // Keep media-key handlers wired, but leave metadata/playbackState to the site itself.
         if ('mediaSession' in navigator) {
-            if (name) {
-                navigator.mediaSession.metadata = new MediaMetadata({
-                    title: name,
-                    artist: artists,
-                    artwork: imageUrl ? [{ src: imageUrl }] : []
-                });
-
+            try {
                 navigator.mediaSession.setActionHandler('play', () => controlMusic('play'));
                 navigator.mediaSession.setActionHandler('pause', () => controlMusic('pause'));
                 navigator.mediaSession.setActionHandler('previoustrack', () => controlMusic('previous'));
                 navigator.mediaSession.setActionHandler('nexttrack', () => controlMusic('next'));
-
-                navigator.mediaSession.playbackState = musicDetails.isPlaying ? 'playing' : 'paused';
-            } else {
-                clearMediaSession();
+            } catch (e) {
+                // ignore
             }
         }
 
@@ -779,6 +810,29 @@ window.addEventListener('DOMContentLoaded', () => {
         });
     };
 
+    const pushCurrentDetails = (force = false) => {
+        const details = getMusicDetails();
+        if (details && details.name) {
+            sendIfChanged(details, force);
+        } else if (force) {
+            sendNoTrack();
+        }
+    };
+
+    let attachedPlayerApi = null;
+    const attachPlayerEvents = () => {
+        try {
+            const api = getPlayerApi();
+            if (!api || api === attachedPlayerApi || typeof api.addEventListener !== 'function') return;
+            attachedPlayerApi = api;
+            const onChange = () => setTimeout(() => pushCurrentDetails(true), 120);
+            api.addEventListener('videodatachange', onChange);
+            api.addEventListener('onStateChange', onChange);
+        } catch (e) {
+            // ignore
+        }
+    };
+
     // Attach listeners to every HTML5 media element (video on desktop, audio on mweb).
     // New elements can appear after track changes or layout switches, so attach incrementally.
     const attachAudioListeners = () => {
@@ -787,9 +841,7 @@ window.addEventListener('DOMContentLoaded', () => {
             if (!mediaEls.length) return;
 
             const updateFromAudio = (force = false) => {
-                const base = getMusicDetails();
-                if (!base || !base.name) return;
-                sendIfChanged(base, force);
+                pushCurrentDetails(force);
             };
 
             let attachedAny = false;
@@ -842,8 +894,9 @@ window.addEventListener('DOMContentLoaded', () => {
 
                 const mo = new MutationObserver((mutations) => {
                     sendIfChanged(getMusicDetails());
-                    // Also ensure audio listeners attached
+                    // Also ensure audio/player listeners attached
                     attachAudioListeners();
+                    attachPlayerEvents();
                 });
 
                 mo.observe(bar, { attributes: true, childList: true, subtree: true });
@@ -852,6 +905,7 @@ window.addEventListener('DOMContentLoaded', () => {
                 sendIfChanged(getMusicDetails());
 
                 attachAudioListeners();
+                attachPlayerEvents();
             };
 
             // If bar not yet present, observe body for it
@@ -874,16 +928,13 @@ window.addEventListener('DOMContentLoaded', () => {
     // Start observers and keep a light interval fallback (only sends on change)
     observePlayerBar();
     attachAudioListeners();
+    attachPlayerEvents();
 
     const fallbackInterval = setInterval(() => {
         try {
-            const details = getMusicDetails();
-            if (details && details.name) {
-                sendIfChanged(details, true);
-            } else {
-                sendNoTrack();
-            }
+            pushCurrentDetails(true);
             attachAudioListeners();
+            attachPlayerEvents();
             if (audioNeedsGraph()) ensureAudioGraph();
         } catch (err) {
             // Silently fail to keep interval running

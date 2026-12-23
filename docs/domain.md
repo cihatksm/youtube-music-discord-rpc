@@ -30,9 +30,10 @@
   mod metni) olur; pause durumu gerçek medya durumundan gelir.
 - **BR-7:** Discord ilerleme zaman damgaları yalnızca çalıyorken ve süre biliniyorken gönderilir;
   duraklatınca zaman damgası kaldırılır, yeni şarkı duraklatılmış gelirse zaman damgası üretilmez.
-- **BR-8:** Şarkı süresi/ilerlemesi için gerçek HTML5 medya öğesi kaynak doğrudur; DOM slider/time-info
-  yalnızca medya öğesi yoksa fallback'tir. Playlist otomatik geçişinde eski şarkının süresi yenisine
-  karışmamalıdır.
+- **BR-8:** Toplam süre için YouTube Music oynatıcı verisi (`#movie_player` →
+  `videoDetails.lengthSeconds`) birincil kaynaktır; şarkı ilerlemesi/konumu için gerçek HTML5 medya
+  öğesi kaynak doğrudur; DOM slider/time-info yalnızca medya öğesi yoksa fallback'tir. Playlist
+  otomatik geçişinde eski şarkının süresi yenisine karışmamalıdır.
 - **BR-9:** Başlık çubuğunda şarkı yokken "Nothing playing" yazılmaz ve medya butonları görünmez;
   şarkı varken görünür ve tıklanabilir olur. Logo/ad/sürüm alanına tıklamak ana sayfaya döner.
 - **BR-10:** Ayarlar EN/TR dil, kapatma/küçültme davranışı, Discord butonları, widget, always-on-top,
