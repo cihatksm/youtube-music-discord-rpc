@@ -17,6 +17,8 @@ const SMALL_IMAGE_REPEAT_ALL: &str =
     "https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/1f501.png";
 const SMALL_IMAGE_SHUFFLE: &str =
     "https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/1f500.png";
+const SMALL_IMAGE_PAUSED: &str =
+    "https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/23f8.png";
 
 #[derive(Debug)]
 pub enum DiscordCommand {
@@ -198,17 +200,19 @@ fn log_dev(is_dev: bool, message: impl AsRef<str>) {
     }
 }
 
-fn small_badge(data: &MusicData) -> Option<(&'static str, String)> {
+fn small_badge(data: &MusicData, paused: bool) -> Option<(&'static str, String)> {
     let repeat = data.repeat_mode.trim().to_ascii_uppercase();
     let repeat_one = matches!(repeat.as_str(), "ONE" | "SINGLE");
     let repeat_all = matches!(repeat.as_str(), "ALL" | "LIST" | "PLAYLIST");
     let shuffle = data.shuffle_on;
 
-    if !repeat_one && !repeat_all && !shuffle {
+    if !paused && !repeat_one && !repeat_all && !shuffle {
         return None;
     }
 
-    let image = if repeat_one {
+    let image = if paused {
+        SMALL_IMAGE_PAUSED
+    } else if repeat_one {
         SMALL_IMAGE_REPEAT_ONE
     } else if repeat_all {
         SMALL_IMAGE_REPEAT_ALL
@@ -217,6 +221,9 @@ fn small_badge(data: &MusicData) -> Option<(&'static str, String)> {
     };
 
     let mut parts: Vec<&str> = Vec::new();
+    if paused {
+        parts.push("Paused");
+    }
     if repeat_one {
         parts.push("Repeating one track");
     } else if repeat_all {
@@ -283,7 +290,7 @@ fn build_activity_with_options(
     if !data.image_url.is_empty() {
         assets.insert("large_image".to_string(), json!(data.image_url));
     }
-    if let Some((small_image, small_text)) = small_badge(data) {
+    if let Some((small_image, small_text)) = small_badge(data, paused) {
         assets.insert("small_image".to_string(), json!(small_image));
         assets.insert("small_text".to_string(), json!(small_text));
     }
@@ -985,9 +992,10 @@ mod tests {
             .handle_music(paused.clone(), true, true, false)
             .expect("paused activity");
         assert!(paused_activity.get("timestamps").is_none());
+        assert_eq!(paused_activity["assets"]["small_image"], SMALL_IMAGE_PAUSED);
         assert_eq!(
-            paused_activity["assets"]["small_image"],
-            SMALL_IMAGE_REPEAT_ONE
+            paused_activity["assets"]["small_text"],
+            "Paused • Repeating one track"
         );
 
         let mut paused_shuffle = paused.clone();
@@ -997,14 +1005,101 @@ mod tests {
             .handle_music(paused_shuffle.clone(), true, true, false)
             .expect("paused badge update");
         assert!(updated.get("timestamps").is_none());
-        assert_eq!(updated["assets"]["small_image"], SMALL_IMAGE_SHUFFLE);
-        assert_eq!(updated["assets"]["small_text"], "Shuffle on");
+        assert_eq!(updated["assets"]["small_image"], SMALL_IMAGE_PAUSED);
+        assert_eq!(updated["assets"]["small_text"], "Paused • Shuffle on");
 
         // Identical paused samples still collapse to no update.
         assert!(
             state
                 .handle_music(paused_shuffle, true, true, false)
                 .is_none()
+        );
+    }
+
+    #[test]
+    fn initial_paused_track_shows_pause_badge() {
+        let mut state = PresenceState::new();
+        let mut data = sample_data("Song", "Artist", 10.0, 200.0);
+        data.is_playing = Some(false);
+        let activity = state
+            .handle_music(data, true, true, false)
+            .expect("initial paused activity");
+        assert!(activity.get("timestamps").is_none());
+        assert_eq!(activity["assets"]["small_image"], SMALL_IMAGE_PAUSED);
+        assert_eq!(activity["assets"]["small_text"], "Paused");
+    }
+
+    #[test]
+    fn paused_activity_shows_pause_badge_and_combines_modes() {
+        let mut data = sample_data("Song", "Artist", 10.0, 200.0);
+
+        let plain = build_activity(&data, true, true, true, None);
+        assert!(plain.get("timestamps").is_none());
+        assert_eq!(plain["assets"]["small_image"], SMALL_IMAGE_PAUSED);
+        assert_eq!(plain["assets"]["small_text"], "Paused");
+
+        data.repeat_mode = "ALL".to_string();
+        let repeat_all = build_activity(&data, true, true, true, None);
+        assert_eq!(repeat_all["assets"]["small_image"], SMALL_IMAGE_PAUSED);
+        assert_eq!(repeat_all["assets"]["small_text"], "Paused • Repeating all");
+
+        data.repeat_mode = "ONE".to_string();
+        data.shuffle_on = true;
+        let combined = build_activity(&data, true, true, true, None);
+        assert_eq!(combined["assets"]["small_image"], SMALL_IMAGE_PAUSED);
+        assert_eq!(
+            combined["assets"]["small_text"],
+            "Paused • Repeating one track • Shuffle on"
+        );
+    }
+
+    #[test]
+    fn resume_restores_badge_and_timestamps() {
+        let mut state = PresenceState::new();
+        let mut data = sample_data("Song", "Artist", 10.0, 200.0);
+        data.is_playing = Some(true);
+        data.repeat_mode = "ONE".to_string();
+        data.shuffle_on = true;
+        let playing = state
+            .handle_music(data.clone(), true, true, false)
+            .expect("playing activity");
+        assert!(playing.get("timestamps").is_some());
+        assert_eq!(playing["assets"]["small_image"], SMALL_IMAGE_REPEAT_ONE);
+        assert_eq!(
+            playing["assets"]["small_text"],
+            "Repeating one track • Shuffle on"
+        );
+
+        let mut paused = data.clone();
+        paused.is_playing = Some(false);
+        let paused_activity = state
+            .handle_music(paused, true, true, false)
+            .expect("paused activity");
+        assert!(paused_activity.get("timestamps").is_none());
+        assert_eq!(paused_activity["assets"]["small_image"], SMALL_IMAGE_PAUSED);
+        assert_eq!(
+            paused_activity["assets"]["small_text"],
+            "Paused • Repeating one track • Shuffle on"
+        );
+
+        let mut resumed = data;
+        resumed.is_playing = Some(true);
+        resumed.times.music_now = 12.0;
+        let resumed_activity = state
+            .handle_music(resumed, true, true, false)
+            .expect("resumed activity");
+        assert!(resumed_activity.get("timestamps").is_some());
+        assert_eq!(
+            resumed_activity["assets"]["small_image"],
+            SMALL_IMAGE_REPEAT_ONE
+        );
+        assert_eq!(
+            resumed_activity["assets"]["small_text"],
+            "Repeating one track • Shuffle on"
+        );
+        assert_ne!(
+            resumed_activity["assets"]["small_image"],
+            SMALL_IMAGE_PAUSED
         );
     }
 
