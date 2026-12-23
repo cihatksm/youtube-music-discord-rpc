@@ -328,6 +328,7 @@ struct PresenceState {
     pause_checker: i32,
     paused: bool,
     last_sample_ms: Option<i64>,
+    no_track_samples: i32,
     options: PresenceOptions,
 }
 
@@ -340,6 +341,7 @@ impl PresenceState {
             pause_checker: 0,
             paused: false,
             last_sample_ms: None,
+            no_track_samples: 0,
             options: PresenceOptions::default(),
         }
     }
@@ -367,8 +369,19 @@ impl PresenceState {
         is_dev: bool,
     ) -> Option<Value> {
         if data.name.is_empty() {
+            self.no_track_samples += 1;
+            if self.no_track_samples >= 2 {
+                self.old = None;
+                self.anchor_start = None;
+                self.anchor_end = None;
+                self.pause_checker = 0;
+                self.paused = false;
+                self.last_sample_ms = None;
+                return Some(Value::Null);
+            }
             return None;
         }
+        self.no_track_samples = 0;
         let current_time = now_ms();
 
         let is_initial = self.old.is_none();
@@ -1254,5 +1267,23 @@ mod tests {
             )
             .unwrap();
         assert_eq!(state.anchor_end, Some(end));
+    }
+
+    #[test]
+    fn clears_presence_after_two_empty_track_samples() {
+        let mut state = PresenceState::new();
+        let mut playing = sample_data("Song", "Artist", 10.0, 200.0);
+        playing.is_playing = Some(true);
+        assert!(state.handle_music(playing, true, true, false).is_some());
+
+        let no_track = MusicData::default();
+        assert!(
+            state
+                .handle_music(no_track.clone(), true, true, false)
+                .is_none()
+        );
+        let cleared = state.handle_music(no_track, true, true, false);
+        assert_eq!(cleared, Some(Value::Null));
+        assert!(state.old.is_none());
     }
 }

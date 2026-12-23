@@ -9,9 +9,8 @@
 
 - Rust birim testleri: yerleşik `cargo test`; testler ilgili modülün `#[cfg(test)]` bloğunda
   (`src/discord.rs`, `src/models.rs`, `src/music.rs`, `src/updates.rs`) yer alır.
-- JavaScript: ayrı test çerçevesi yok; `node --check src/inject.js` sözdizimi kapısıdır. Canlı
-  WebView davranışı geliştirme sırasında CDP (`--remote-debugging-port=9222`) ve elle doğrulanır.
-- Doğrulama komutları `scripts/check.conf` içindedir: `js-syntax [fast]`, `fmt [fast]`, `test [fast]`.
+- JavaScript: `node --check src/inject.js` sözdizimi kapısıdır; `tests/inject.test.mjs` (`node --test`) enjekte edilen scriptin metadata/oynatma durumunu davranışsal olarak doğrular. Canlı WebView davranışı geliştirme sırasında CDP (`--remote-debugging-port=9222`) ve elle doğrulanır.
+- Doğrulama komutları `scripts/check.conf` içindedir: `js-syntax [fast]`, `js-test [fast]`, `fmt [fast]`, `test [fast]`.
 
 ## What must be tested
 
@@ -70,14 +69,14 @@ gerçek cihaz/harici sistem durumlarında insan görüntü alır ve tablo bunu b
 
 ## Resource hygiene
 
-- `node --check` ve `cargo fmt --check` kısa ömürlü süreçlerdir; daemon/artefakt bırakmaz.
+- `node --check src/inject.js` ve `node --test tests/inject.test.mjs` kısa ömürlü süreçlerdir; daemon/artefakt bırakmaz.
 - `cargo test` derleme çıktısını `.gitignore`'daki `target/` altına yazar, test ikilileri koşup çıkar;
   arka planda build daemon'ı bırakmaz. `scripts/check.conf` içinde resource hygiene yorumları vardır.
 - `./scripts/residue` fast + full profillerinde çalıştırılır; çıktı `Residue: clean (fast + full)`
   olmalıdır.
 - Veri kalıntısı: testler yalnızca kendi geçici/bellek içi durumlarını kullanır; kullanıcı config
   dosyasını değiştirmez.
-- `scripts/check` ve `--fast` aynı 3 adımı çalıştırır (hepsi hızlı olduğu için `[fast]` etiketlidir);
+- `scripts/check` ve `--fast` aynı 4 adımı çalıştırır (hepsi hızlı olduğu için `[fast]` etiketlidir);
   süreler check çıktısındaki ölçümlerden raporlanır.
 
 ## Two speeds, one contract

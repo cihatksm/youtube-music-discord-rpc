@@ -74,6 +74,7 @@
 
 - `cargo fmt --check`: Rust biçimlendirmesi.
 - `node --check src/inject.js`: enjekte edilen JS sözdizimi.
+- `node --test tests/inject.test.mjs`: enjekte edilen JS metadata/oynatma davranış testleri.
 - `cargo test`: model/migrasyon, zaman senkronu, Discord payload/pause, güncelleme ve internet
   testleri.
 - `./scripts/doctor` / `./scripts/ci`: ANEW yapısı, spec/plan kapıları, test/kanıt kuralları.
