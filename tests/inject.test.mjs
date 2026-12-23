@@ -32,7 +32,8 @@ function makeElement(tag, attrs = {}) {
   };
 }
 
-function makeHarness() {
+function makeHarness(options = {}) {
+  const playerApiMode = options.playerApiMode || 'full';
   const posted = [];
   const intervals = [];
   const media = {
@@ -104,7 +105,11 @@ function makeHarness() {
       if (selector === 'video.html5-main-video' || selector === '#movie_player video' || selector === 'video') {
         return media;
       }
-      if (selector === '#movie_player') return playerApi;
+      if (selector === '#movie_player') {
+        if (playerApiMode === 'missing') return null;
+        if (playerApiMode === 'noresponse') return {};
+        return playerApi;
+      }
       if (selector === 'audio') return null;
       if (selector.includes('.title')) return title;
       if (selector.includes('.byline')) return byline;
@@ -315,6 +320,25 @@ test('videodatachange posts the new track immediately without waiting for pollin
   const last = h.posted.at(-1);
   assert.equal(last.name, 'Song B');
   assert.equal(last.artists, 'Artist B');
+});
+
+test('DOM fallback still works when the player API is missing or incomplete', () => {
+  for (const playerApiMode of ['missing', 'noresponse']) {
+    const h = makeHarness({ playerApiMode });
+    assert.equal(h.posted.at(-1).name, 'Song A');
+    h.title.textContent = 'Song B';
+    h.byline.textContent = 'Artist B • Album B';
+    h.img.src = 'https://img.example/b.jpg';
+    h.songLink._attrs.href = 'watch?v=bbbbbbbbbbb';
+    h.media.currentTime = 0.4;
+    h.media.duration = 190;
+    h.runFallback();
+    const last = h.posted.at(-1);
+    assert.equal(last.name, 'Song B');
+    assert.equal(last.artists, 'Artist B');
+    assert.equal(last.imageUrl, 'https://img.example/b.jpg');
+    assert.equal(last.songUrl, 'https://music.youtube.com/watch?v=bbbbbbbbbbb');
+  }
 });
 
 test('missing DOM title never mixes stale media session metadata with new timing', () => {
