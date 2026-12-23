@@ -1270,6 +1270,44 @@ mod tests {
     }
 
     #[test]
+    fn pause_clears_anchors_and_resume_reanchors_to_media_position() {
+        let mut state = PresenceState::new();
+        let mut data = sample_data("Song", "Artist", 10.0, 200.0);
+        data.is_playing = Some(true);
+        let initial = state
+            .handle_music(data.clone(), true, true, false)
+            .expect("initial activity");
+        assert!(initial.get("timestamps").is_some());
+        let initial_start = state.anchor_start.unwrap();
+        assert_eq!(state.anchor_end.unwrap() - initial_start, 200_000);
+
+        let mut paused = data.clone();
+        paused.is_playing = Some(false);
+        let paused_activity = state
+            .handle_music(paused, true, true, false)
+            .expect("paused activity");
+        assert!(paused_activity.get("timestamps").is_none());
+        assert!(state.anchor_start.is_none());
+        assert!(state.anchor_end.is_none());
+        assert!(state.last_sample_ms.is_none());
+
+        let mut resumed = data;
+        resumed.is_playing = Some(true);
+        resumed.times.music_now = 12.0;
+        let before = now_ms();
+        let resumed_activity = state
+            .handle_music(resumed, true, true, false)
+            .expect("resumed activity");
+        let after = now_ms();
+        assert!(resumed_activity.get("timestamps").is_some());
+        let new_start = state.anchor_start.unwrap();
+        let new_end = state.anchor_end.unwrap();
+        assert!(new_start >= before - 12_000 - 100 && new_start <= after - 12_000 + 100);
+        assert_eq!(new_end - new_start, 200_000);
+        assert!(new_start < initial_start - 1_000);
+    }
+
+    #[test]
     fn clears_presence_after_two_empty_track_samples() {
         let mut state = PresenceState::new();
         let mut playing = sample_data("Song", "Artist", 10.0, 200.0);

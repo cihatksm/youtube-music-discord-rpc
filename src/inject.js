@@ -39,6 +39,18 @@ window.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    // Never let metadata written by this script linger after the track disappears.
+    const clearMediaSession = () => {
+        try {
+            if ('mediaSession' in navigator) {
+                navigator.mediaSession.metadata = null;
+                navigator.mediaSession.playbackState = 'none';
+            }
+        } catch (e) {
+            // ignore
+        }
+    };
+
     // Web Audio engine: 10-band EQ + preamp + volume boost + mono + normalization.
     const AUDIO_STORAGE_KEY = 'ytm_rpc_audio_v2';
     const EQ_BAND_DEFS = [
@@ -358,7 +370,18 @@ window.addEventListener('DOMContentLoaded', () => {
 
     function getMusicDetails() {
         const musicBar = document.getElementsByTagName('ytmusic-player-bar')[0];
-        if (!musicBar) return null;
+        if (!musicBar) {
+            clearMediaSession();
+            return null;
+        }
+
+        // An ended media element means there is no playing track, even while YouTube Music
+        // still leaves the finished track's title in the player bar.
+        const currentMedia = getMainMediaElement();
+        if (currentMedia && currentMedia.ended) {
+            clearMediaSession();
+            return null;
+        }
 
         // Helper: try multiple selectors and return first match
         const qFirst = (selectors, root = musicBar) => {
@@ -715,14 +738,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
                 navigator.mediaSession.playbackState = musicDetails.isPlaying ? 'playing' : 'paused';
             } else {
-                // Clear our own previous metadata so a missing/empty track can never be
-                // mistaken for the previous song by a later read.
-                try {
-                    navigator.mediaSession.metadata = null;
-                    navigator.mediaSession.playbackState = 'none';
-                } catch (e) {
-                    // ignore
-                }
+                clearMediaSession();
             }
         }
 

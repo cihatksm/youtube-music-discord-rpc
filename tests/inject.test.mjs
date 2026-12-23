@@ -191,7 +191,7 @@ test('playing track reports current metadata and playback position', () => {
   assert.equal(last.songUrl, 'https://music.youtube.com/watch?v=aaaaaaaaaaa');
 });
 
-test('paused media reports stopped playback without advancing position', () => {
+test('paused media is reported as not playing with unchanged position', () => {
   const h = makeHarness();
   h.media.paused = true;
   h.runFallback();
@@ -229,6 +229,15 @@ test('track change without cover does not keep the previous artwork', () => {
   const last = h.posted.at(-1);
   assert.equal(last.name, 'Song B');
   assert.equal(last.imageUrl, '', 'a new track without artwork must not inherit the old cover');
+});
+
+test('ended media with the title still in the player bar reports no-track', () => {
+  const h = makeHarness();
+  h.media.paused = true;
+  h.media.ended = true;
+  h.runFallback();
+  const last = h.posted.at(-1);
+  assert.equal(last.name, '', 'an ended track must clear the presence even if its title remains in the DOM');
 });
 
 test('missing DOM title never mixes stale media session metadata with new timing', () => {
