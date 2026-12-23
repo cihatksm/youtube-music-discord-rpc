@@ -47,8 +47,9 @@
 - Yapılandırma yolu: `%APPDATA%/com.cihatksm.youtube-music-discord-rpc/config.json`.
 - `MusicData.times` değerleri sonlu ve negatif olmayan sayılara temizlenir; `musicMax <= 0` ise
   `musicNow` da `0` kabul edilir; `musicNow > musicMax` ise `musicMax`'a kırpılır.
-- Süre/ilerleme öncelikle HTML5 medya öğesinden (`currentTime`, `duration`, `readyState`) okunur;
-  medya hazır değilse uydurma değer üretilmez.
+- Toplam süre YouTube Music oynatıcı verisinden (`#movie_player` → `videoDetails.lengthSeconds`)
+  birincil olarak alınır; ilerleme/konum öncelikle HTML5 medya öğesinden (`currentTime`,
+  `readyState`) okunur, medya hazır değilse uydurma değer üretilmez.
 - Ekolayzer bantları `[-12, 12]` dB'ye, pencere ölçüleri en az `200x200`'e, opaklık `[0,1]` aralığına
   kırpılır (`sanitize_config`).
 - Tarih/saat değerleri Discord epoch milisaniyesiyle (`now_ms`) hesaplanır; süre saniye cinsidir.
@@ -65,8 +66,9 @@
   ve `mediaSession.playbackState`'e düş - from v1.0.11.
 - `ureq` native-tls bazı Windows makinelerde sertifika zinciri hatası verebilir - internet testi TCP
   443 probe kullanır - from v1.0.9.
-- `navigator.mediaSession.metadata`/`playbackState` site tarafından yönetilir; enjekte script bunları
-  yazmamalı/geri okumamalı; parça bilgisi için `#movie_player` `getPlayerResponse().videoDetails` ve
+- `navigator.mediaSession.metadata` site tarafından yönetilir; enjekte script metadata'yı
+  yazmamalı/geri okumamalıdır; `playbackState` yalnızca oynatma durumu fallback'i olarak
+  okunabilir. Parça bilgisi için `#movie_player` `getPlayerResponse().videoDetails` ve
   `videodatachange` birincil kaynaktır, DOM yalnızca fallback'tir - from 0004.
 - YouTube Music reklamları engellenmez - canlı ölçümlerde reklam bitmeden parça verisi ölçme - from
   v1.0.11.

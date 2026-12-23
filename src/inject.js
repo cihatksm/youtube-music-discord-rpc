@@ -503,8 +503,8 @@ window.addEventListener('DOMContentLoaded', () => {
                 if (dataSrc) return dataSrc;
             }
 
-            // meta og:image or link image_src (never read back navigator.mediaSession:
-            // that metadata is written from the DOM here, so it would be stale on track change)
+            // meta og:image or link image_src (navigator.mediaSession is owned by the
+            // site; the cover comes only from the player API or DOM)
             const meta = document.querySelector('meta[property="og:image"], meta[name="og:image"], link[rel="image_src"]');
             if (meta) return meta.getAttribute('content') || meta.getAttribute('href') || '';
 
