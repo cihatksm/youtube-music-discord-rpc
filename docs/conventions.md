@@ -65,8 +65,9 @@
   ve `mediaSession.playbackState`'e düş - from v1.0.11.
 - `ureq` native-tls bazı Windows makinelerde sertifika zinciri hatası verebilir - internet testi TCP
   443 probe kullanır - from v1.0.9.
-- Yazdığın `navigator.mediaSession.metadata`'yı geri okuma - kaynak DOM/medya öğesi olsun, parça
-  yokken `metadata = null` ve `playbackState = 'none'` yap - from 0002.
+- `navigator.mediaSession.metadata`/`playbackState` site tarafından yönetilir; enjekte script bunları
+  yazmamalı/geri okumamalı; parça bilgisi için `#movie_player` `getPlayerResponse().videoDetails` ve
+  `videodatachange` birincil kaynaktır, DOM yalnızca fallback'tir - from 0004.
 - YouTube Music reklamları engellenmez - canlı ölçümlerde reklam bitmeden parça verisi ölçme - from
   v1.0.11.
 - `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222` yalnızca debug test aracıdır -

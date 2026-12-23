@@ -1,6 +1,6 @@
 # Spec 0004 — Discord presence'ının oynatıcı API'sinden beslenmesi (mini)
 
-- Status: Approved
+- Status: In progress
 - Mode: lite
 - Plan: `specs/plans/0004-plan.md`
 - Self-critique: done
