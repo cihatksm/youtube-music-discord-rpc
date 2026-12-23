@@ -150,8 +150,8 @@ function makeHarness() {
     URL,
     console,
     atob: globalThis.atob,
-    setInterval: (fn) => {
-      intervals.push(fn);
+    setInterval: (fn, delay) => {
+      intervals.push({ fn, delay });
       return intervals.length;
     },
     clearInterval: () => {},
@@ -172,11 +172,20 @@ function makeHarness() {
     img,
     songLink,
     mediaSession,
+    intervals,
     runFallback() {
-      for (const fn of intervals) fn();
+      for (const entry of intervals) entry.fn();
     },
   };
 }
+
+test('fallback polling keeps presence sync within the two-second budget', () => {
+  const h = makeHarness();
+  assert.ok(h.intervals.length > 0, 'fallback interval registered');
+  for (const entry of h.intervals) {
+    assert.ok(Number.isFinite(entry.delay) && entry.delay > 0 && entry.delay <= 1500);
+  }
+});
 
 test('playing track reports current metadata and playback position', () => {
   const h = makeHarness();
