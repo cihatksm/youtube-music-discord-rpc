@@ -26,7 +26,8 @@
 - **BR-5:** Discord presence `discordEnabled` ile tamamen kapatılabilir; kapalıyken bağlantı kesilir
   ve etkinlik temizlenir.
 - **BR-6:** Discord başlığı doğrudan şarkı adıdır; repeat/shuffle durumu `small_image`/`small_text`
-  ile gösterilir; pause durumu gerçek medya durumundan gelir.
+  ile gösterilir; duraklatıldığında `small_image` duraklatma simgesi, `small_text` `Paused` (+ aktif
+  mod metni) olur; pause durumu gerçek medya durumundan gelir.
 - **BR-7:** Discord ilerleme zaman damgaları yalnızca çalıyorken ve süre biliniyorken gönderilir;
   duraklatınca zaman damgası kaldırılır, yeni şarkı duraklatılmış gelirse zaman damgası üretilmez.
 - **BR-8:** Şarkı süresi/ilerlemesi için gerçek HTML5 medya öğesi kaynak doğrudur; DOM slider/time-info
