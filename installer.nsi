@@ -3,7 +3,7 @@ Unicode true
 
 !define APP_NAME "Youtube Music"
 !define LEGACY_APP_NAME "YouTube Music Discord RPC"
-!define APP_VERSION "1.0.11"
+!define APP_VERSION "1.0.12"
 !define APP_PUBLISHER "cihatksm"
 !define APP_URL "https://cihatksm.com"
 !define APP_EXE "ytmusic-discord-rpc.exe"
@@ -25,7 +25,7 @@ SetCompressor /SOLID lzma
 ManifestDPIAware true
 ManifestSupportedOS all
 
-VIProductVersion "1.0.11.0"
+VIProductVersion "1.0.12.0"
 VIAddVersionKey "ProductName" "${APP_NAME}"
 VIAddVersionKey "ProductVersion" "${APP_VERSION}"
 VIAddVersionKey "FileVersion" "${APP_VERSION}"
